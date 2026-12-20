@@ -1,0 +1,630 @@
+# -*- coding: utf-8 -*-
+"""خادم بصمة المحلي: بيربط الواجهة بالمحرك. بيسمع على 127.0.0.1 بس."""
+import json
+import mimetypes
+import os
+import shutil
+import string
+import time
+import uuid
+from collections import OrderedDict
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
+
+from . import actions, compress, media, organize, space, system, updater
+from .engine import ALL_CATS, EXT_TO_CAT, Scanner, ToolsJob, norm
+from .store import Store, data_dir
+
+APP_NAME = "بصمة"
+VERSION = "1.0.0"
+UI_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui")
+
+STORE = Store()
+SCANNER = Scanner(STORE)
+TOOLS = ToolsJob()
+TEMP = system.TempJob()
+SYSF = system.SysFilesJob()
+HEALTH = system.HealthJob()
+SPACE = space.SpaceJob()
+COMP = compress.CompressJob(STORE)
+UPDATER = updater.Updater(VERSION)
+WINDOW = {"w": None}  # بيتعبى من app.py لما تكون نافذة pywebview شغالة
+THUMBS = OrderedDict()
+
+
+def user_folder(name):
+    home = os.path.expanduser("~")
+    for base in (home, os.path.join(home, "OneDrive")):
+        p = os.path.join(base, name)
+        if os.path.isdir(p):
+            return p
+    return os.path.join(home, name)
+
+
+def list_roots():
+    roots = []
+    if os.name == "nt":
+        for L in string.ascii_uppercase:
+            p = f"{L}:\\"
+            if os.path.isdir(p):
+                try:
+                    u = shutil.disk_usage(p)
+                    roots.append({"path": p, "label": f"القرص {L}:", "kind": "drive", "total": u.total, "used": u.used})
+                except OSError:
+                    pass
+    for folder, label, icon in [("Desktop", "سطح المكتب", "desktop"), ("Documents", "المستندات", "docs"),
+                                ("Downloads", "التنزيلات", "download"), ("Pictures", "الصور", "photo"),
+                                ("Videos", "الفيديوهات", "video"), ("Music", "الموسيقى", "music")]:
+        p = user_folder(folder)
+        if os.path.isdir(p):
+            roots.append({"path": p, "label": label, "kind": "folder", "icon": icon})
+    return roots
+
+
+def dedupe_roots(paths):
+    uniq = {}
+    for p in paths:
+        full = os.path.abspath(p).rstrip("\\/") + os.sep
+        uniq.setdefault(os.path.normcase(full), full)
+    keys, keep = [], []
+    for k in sorted(uniq, key=len):
+        if not any(k.startswith(x) for x in keys):
+            keys.append(k)
+            keep.append(uniq[k])
+    return keep
+
+
+def allowed(path):
+    return isinstance(path, str) and bool(path) and (SCANNER.is_allowed(path) or TOOLS.is_allowed(path)
+                                                     or SPACE.contains(path) or norm(path) in COMP.allowed)
+
+
+def export_excel(groups):
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Font, PatternFill
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "المكررات"
+    ws.sheet_view.rightToLeft = True
+    head = ["المجموعة", "النوع", "الملف", "المجلد", "الحجم (م.ب)", "التاريخ", "الدقة", "المدة (ث)", "الاقتراح"]
+    ws.append(head)
+    for c in ws[1]:
+        c.font = Font(bold=True, color="FFFFFF")
+        c.fill = PatternFill("solid", fgColor="5B3FD9")
+        c.alignment = Alignment(horizontal="center")
+    labels = {"image": "صور", "video": "فيديو", "audio": "صوت", "document": "مستندات", "other": "أخرى"}
+    keep_fill = PatternFill("solid", fgColor="D9F7EA")
+    for g in groups:
+        for i, f in enumerate(g["files"]):
+            res = f"{f['width']}×{f['height']}" if f.get("width") else ""
+            ws.append([g["id"] + 1, labels.get(g["category"], ""), 
+                       os.path.basename(f["path"]), os.path.dirname(f["path"]), round(f["size"] / 1048576, 2),
+                       time.strftime("%Y-%m-%d %H:%M", time.localtime(f["mtime"])), res,
+                       round(f["duration"], 1) if f.get("duration") else "",
+                       "يُحتفظ بها" if i == g.get("keep") else "مكررة"])
+            if i == g.get("keep"):
+                for c in ws[ws.max_row]:
+                    c.fill = keep_fill
+    for col, w in zip("ABCDEFGHI", [10, 10, 38, 60, 12, 18, 12, 10, 10]):
+        ws.column_dimensions[col].width = w
+    folder = os.path.join(user_folder("Documents"), "تقارير بصمة")
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, time.strftime("تقرير-%Y-%m-%d-%H%M.xlsx"))
+    wb.save(path)
+    return path
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "Basma/" + VERSION
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *a):
+        pass
+
+    # ---------------------------------------------------------------- helpers
+    def _host_ok(self):
+        return (self.headers.get("Host") or "").split(":")[0] in ("127.0.0.1", "localhost")
+
+    def _send(self, code, body, ctype, extra=None):
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def _json(self, obj, code=200):
+        self._send(code, json.dumps(obj, ensure_ascii=False).encode("utf-8"),
+                   "application/json; charset=utf-8", {"Cache-Control": "no-store"})
+
+    def _body(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        if n <= 0 or n > 50_000_000:
+            return {}
+        return json.loads(self.rfile.read(n).decode("utf-8"))
+
+    # ---------------------------------------------------------------- GET
+    def do_GET(self):
+        if not self._host_ok():
+            return self._json({"error": "forbidden"}, 403)
+        u = urlparse(self.path)
+        q = parse_qs(u.query)
+        p = u.path
+        if p == "/" or p.startswith("/ui/"):
+            return self._static("index.html" if p == "/" else p[4:])
+        if p == "/api/info":
+            return self._json({
+                "name": APP_NAME, "version": VERSION, "roots": list_roots(), "settings": STORE.settings(),
+                "stats": STORE.stats(), "cache": STORE.cache_count(),
+                "features": {"pil": media.HAS_PIL, "cv": media.HAS_CV, "window": WINDOW["w"] is not None,
+                             "ffmpeg": bool(compress.ffmpeg_path())}, "admin": system.is_admin(),
+                "review_folder": os.path.join(user_folder("Documents"), "بصمة - للمراجعة"),
+            })
+        if p == "/api/status":
+            return self._json(SCANNER.get())
+        if p == "/api/results":
+            return self._json(SCANNER.results())
+        if p == "/api/history":
+            return self._json({"items": STORE.list_history(), "stats": STORE.stats()})
+        if p == "/api/tools/status":
+            return self._json(TOOLS.get())
+        if p == "/api/tools/result":
+            return self._json(TOOLS.result or {"large": [], "empty": []})
+        if p == "/api/dashboard":
+            return self._json(dashboard())
+        if p == "/api/live":
+            return self._json(system.live())
+        if p == "/api/health":
+            return self._json({"status": HEALTH.get(), "result": HEALTH.result, "updates": HEALTH.updates_status()})
+        if p == "/api/temp":
+            return self._json({"status": TEMP.get(), "result": TEMP.result})
+        if p == "/api/sysfiles":
+            return self._json({"status": SYSF.get(), "result": SYSF.result, "busy": SYSF.busy})
+        if p == "/api/space":
+            return self._json({"status": SPACE.get(), "view": SPACE.view(q.get("p", [None])[0]) if SPACE.get().get("phase") == "done" else None})
+        if p == "/api/compress":
+            with COMP.lock:
+                found, results = COMP.found, list(COMP.results)
+            return self._json({"status": COMP.get(), "found": found, "results": results})
+        if p == "/api/update":
+            return self._json(UPDATER.status())
+        if p == "/api/thumb":
+            return self._thumb(q.get("p", [""])[0])
+        if p == "/api/media":
+            return self._media(q.get("p", [""])[0])
+        return self._json({"error": "not found"}, 404)
+
+    def _static(self, name):
+        full = os.path.normpath(os.path.join(UI_DIR, name))
+        if not full.startswith(UI_DIR) or not os.path.isfile(full):
+            return self._json({"error": "not found"}, 404)
+        with open(full, "rb") as f:
+            data = f.read()
+        ctype = mimetypes.guess_type(full)[0] or "application/octet-stream"
+        if ctype.startswith("text/") or ctype.endswith("javascript"):
+            ctype += "; charset=utf-8"
+        self._send(200, data, ctype, {"Cache-Control": "no-cache"})
+
+    def _thumb(self, path):
+        if not allowed(path) or not os.path.isfile(path):
+            return self._json({"error": "not allowed"}, 404)
+        cat = EXT_TO_CAT.get(os.path.splitext(path)[1].lower(), "other")
+        key = norm(path)
+        data = THUMBS.get(key)
+        if data is None:
+            try:
+                data = media.thumbnail(path, cat)
+            except Exception:
+                data = None
+            if not data:
+                return self._json({"error": "no thumb"}, 404)
+            THUMBS[key] = data
+            while len(THUMBS) > 400:
+                THUMBS.popitem(last=False)
+        self._send(200, data, "image/jpeg", {"Cache-Control": "max-age=3600"})
+
+    def _media(self, path):
+        """تشغيل الفيديو والصوت جوا البرنامج، مع دعم التقديم (Range)."""
+        if not allowed(path) or not os.path.isfile(path):
+            return self._json({"error": "not allowed"}, 404)
+        size = os.path.getsize(path)
+        ctype = mimetypes.guess_type(path)[0] or "application/octet-stream"
+        start, end = 0, size - 1
+        rng = self.headers.get("Range")
+        code = 200
+        if rng and rng.startswith("bytes="):
+            a, _, b = rng[6:].split(",")[0].partition("-")
+            if a:
+                start = int(a)
+                end = int(b) if b else size - 1
+            elif b:
+                start = max(0, size - int(b))
+            end = min(end, size - 1)
+            code = 206
+        length = end - start + 1
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(length))
+        if code == 206:
+            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        self.end_headers()
+        try:
+            with open(path, "rb") as f:
+                f.seek(start)
+                left = length
+                while left > 0:
+                    chunk = f.read(min(512 * 1024, left))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    left -= len(chunk)
+        except (ConnectionError, OSError):
+            pass
+
+    # ---------------------------------------------------------------- POST
+    def do_POST(self):
+        if not self._host_ok() or self.headers.get("X-Basma") != "1":
+            return self._json({"error": "forbidden"}, 403)
+        try:
+            body = self._body()
+        except Exception:
+            return self._json({"error": "bad json"}, 400)
+        p = urlparse(self.path).path
+        try:
+            handler = ROUTES.get(p)
+            if not handler:
+                return self._json({"error": "not found"}, 404)
+            res = handler(body)
+            if isinstance(res, tuple):
+                return self._json(res[0], res[1])
+            return self._json(res)
+        except Exception as e:
+            return self._json({"error": str(e)}, 500)
+
+
+# -------------------------------------------------------------------- routes
+def r_settings(b):
+    return {"settings": STORE.save_settings(b)}
+
+
+def _scan_opts(b):
+    s = STORE.settings()
+    roots = [p for p in b.get("roots", s["roots"]) if isinstance(p, str) and os.path.isdir(p)]
+    if not roots:
+        raise ValueError("حدد موقعاً واحداً على الأقل")
+    types = [t for t in b.get("types", s["types"]) if t in ALL_CATS]
+    if not types:
+        raise ValueError("حدد نوع ملفات واحداً على الأقل")
+    return {
+        "roots": dedupe_roots(roots), "types": types,
+        "min_size": int(b.get("min_size", s["min_size"])),
+        "skip_system": bool(b.get("skip_system", s["skip_system"])),
+        "exclusions": s["exclusions"],
+    }
+
+
+def r_scan(b):
+    try:
+        opts = _scan_opts(b)
+    except ValueError as e:
+        return {"error": str(e)}, 400
+    STORE.save_settings({k: b[k] for k in ("roots", "types", "min_size", "skip_system") if k in b})
+    if not SCANNER.start(opts):
+        return {"error": "يوجد فحص قيد التشغيل حالياً"}, 409
+    return {"ok": True}
+
+
+def r_tools_start(b):
+    try:
+        opts = _scan_opts(b)
+    except ValueError as e:
+        return {"error": str(e)}, 400
+    opts["top"] = int(b.get("top", 200))
+    opts["old_days"] = int(b.get("old_days", 365))
+    if not TOOLS.start(opts):
+        return {"error": "يوجد فحص قيد التشغيل حالياً"}, 409
+    return {"ok": True}
+
+
+def r_open(b):
+    path = b.get("path", "")
+    if not allowed(path) or not os.path.exists(path):
+        return {"error": "not allowed"}, 403
+    (actions.reveal if b.get("mode") == "folder" else actions.open_file)(path)
+    return {"ok": True}
+
+
+def r_act(b):
+    """recycle أو move لمجموعة ملفات/مجلدات."""
+    if SCANNER.running() or TOOLS.running():
+        return {"error": "يُرجى الانتظار حتى اكتمال الفحص"}, 409
+    paths = [x for x in b.get("paths", []) if isinstance(x, str)]
+    action = b.get("action", "recycle")
+    if action not in ("recycle", "move"):
+        return {"error": "bad action"}, 400
+    bad = [x for x in paths if not allowed(x)]
+    if bad:
+        return {"error": "بعض الملفات ليست من نتائج الفحص"}, 403
+    if not SCANNER.guard(paths):
+        return {"error": "يجب الاحتفاظ بنسخة واحدة على الأقل من كل مجموعة"}, 400
+    dest = b.get("dest") or os.path.join(user_folder("Documents"), "بصمة - للمراجعة")
+    batch = uuid.uuid4().hex[:10]
+    done, failed = [], []
+    for x in paths:
+        try:
+            size = os.path.getsize(x) if os.path.isfile(x) else 0
+            if action == "recycle":
+                actions.send_to_recycle_bin(x)
+                STORE.add_history(x, size, "recycle", None, batch)
+            else:
+                to = actions.move_to_folder(x, dest)
+                STORE.add_history(x, size, "move", to, batch)
+            STORE.forget(norm(x))
+            done.append(x)
+        except Exception as e:
+            failed.append({"path": x, "error": str(e)})
+    SCANNER.remove_paths(done)
+    TOOLS.remove_paths(done)
+    return {"done": done, "failed": failed, "dest": dest if action == "move" else None}
+
+
+def r_restore(b):
+    ok, failed = [], []
+    for hid in b.get("ids", []):
+        h = STORE.get_history(int(hid))
+        if not h or h["restored"]:
+            continue
+        try:
+            if h["action"] == "recycle":
+                actions.restore_from_recycle_bin(h["path"])
+            elif h["action"] == "compress":
+                # منبعد النسخة المضغوطة باسم مؤقت، منرجّع الأصل (آخر ملف انحذف بهالاسم)، وبعدين المضغوطة للسلة
+                comp = h["dest"] if h["dest"] and os.path.exists(h["dest"]) else None
+                aside = None
+                if comp:
+                    aside = comp + ".basma-old"
+                    os.replace(comp, aside)
+                try:
+                    actions.restore_from_recycle_bin(h["path"])
+                except Exception:
+                    if aside:
+                        os.replace(aside, comp)
+                    raise
+                if aside:
+                    actions.send_to_recycle_bin(aside)
+            elif h["action"] == "clean":
+                raise OSError("لا يمكن استعادة الملفات المحذوفة نهائياً")
+            else:
+                actions.move_back(h["dest"], h["path"])
+            STORE.mark_restored(h["id"])
+            ok.append(h["id"])
+        except Exception as e:
+            failed.append({"id": h["id"], "path": h["path"], "error": str(e)})
+    return {"restored": ok, "failed": failed}
+
+
+def r_export(b):
+    groups = SCANNER.results()["groups"]
+    if not groups:
+        return {"error": "لا توجد نتائج للتصدير"}, 400
+    path = export_excel(groups)
+    actions.reveal(path)
+    return {"path": path}
+
+
+def r_validate(b):
+    p = b.get("path", "")
+    return {"ok": isinstance(p, str) and os.path.isdir(p), "path": os.path.abspath(p) if p else ""}
+
+
+def r_pick_folder(b):
+    w = WINDOW["w"]
+    if w is None:
+        return {"error": "يُرجى إدخال المسار يدوياً"}, 400
+    import webview
+    res = w.create_file_dialog(webview.FOLDER_DIALOG)
+    return {"path": res[0] if res else None}
+
+
+def r_clear_cache(b):
+    with STORE.lock:
+        STORE.db.execute("DELETE FROM files")
+    return {"ok": True}
+
+
+def dashboard():
+    lv = system.live()
+    wasted = SCANNER.results()["summary"]["wasted"] if SCANNER.groups else int(STORE.get("last_wasted", 0) or 0)
+    pts, items = system.score(lv, TEMP.result, HEALTH.result, wasted, SYSF.result)
+    ready = {"temp": TEMP.result is not None, "health": HEALTH.result is not None, "sysfiles": SYSF.result is not None}
+    return {"score": pts, "items": items, "live": lv, "ready": ready, "admin": system.is_admin(),
+            "stats": STORE.stats(), "dups": {"wasted": wasted, "groups": len(SCANNER.groups)},
+            "health": HEALTH.result and {"disks": HEALTH.result["disks"], "gpus": HEALTH.result["gpus"],
+                                          "problems": len(HEALTH.result["problems"]), "cpu": HEALTH.result["cpu"]}}
+
+
+def r_temp_clean(b):
+    keys = [k for k in b.get("keys", []) if isinstance(k, str)]
+    if not keys:
+        return {"error": "حدد عنصراً واحداً على الأقل للتنظيف"}, 400
+    if TEMP.running():
+        return {"error": "يُرجى الانتظار حتى اكتمال الحساب"}, 409
+    return TEMP.clean(set(keys), STORE)
+
+
+def r_sys_act(b):
+    try:
+        return SYSF.act(b.get("key", ""), STORE)
+    except (PermissionError, RuntimeError, ValueError) as e:
+        return {"error": str(e)}, 400
+
+
+def r_elevate(b):
+    if system.is_admin():
+        return {"ok": True, "already": True}
+    if not system.relaunch_as_admin():
+        return {"error": "لم تتم الموافقة على صلاحيات المسؤول"}, 400
+    # النسخة الجديدة اشتغلت كمدير، فبنسكّر هاي
+    import threading
+    threading.Timer(1.0, lambda: os._exit(0)).start()
+    return {"ok": True}
+
+
+def r_update_install(b):
+    STORE.flush()
+    if not UPDATER.install(lambda: os._exit(0)):
+        return {"error": "التحديث غير جاهز للتثبيت"}, 400
+    return {"ok": True}
+
+
+def r_drivers_install(b):
+    titles = [x for x in b.get("titles", []) if isinstance(x, str)]
+    try:
+        HEALTH.install_updates(titles)
+    except (PermissionError, RuntimeError) as e:
+        return {"error": str(e)}, 400
+    return {"ok": True}
+
+
+def r_devmgmt(b):
+    import subprocess
+    subprocess.Popen(["mmc", "devmgmt.msc"], shell=False)
+    return {"ok": True}
+
+
+def r_space_scan(b):
+    path = b.get("path", "")
+    if not isinstance(path, str) or not os.path.isdir(path):
+        return {"error": "المسار غير موجود"}, 400
+    if not SPACE.start(os.path.abspath(path)):
+        return {"error": "يوجد تحليل قيد التشغيل حالياً"}, 409
+    return {"ok": True}
+
+
+def r_space_recycle(b):
+    paths = [x for x in b.get("paths", []) if isinstance(x, str)]
+    if SPACE.running():
+        return {"error": "يُرجى الانتظار حتى اكتمال التحليل"}, 409
+    bad = [x for x in paths if not SPACE.contains(x) or space.is_protected(x)]
+    if bad:
+        return {"error": "لا يمكن حذف ملفات النظام أو البرامج من هنا"}, 403
+    batch = uuid.uuid4().hex[:10]
+    done, failed = [], []
+    for x in paths:
+        try:
+            isdir = os.path.isdir(x)
+            size = os.path.getsize(x) if not isdir else (SPACE.nodes.get(norm(x)) or [0])[0]
+            actions.send_to_recycle_bin(x)
+            STORE.add_history(x, size, "recycle", None, batch)
+            SPACE.forget(x) if isdir else SPACE.forget_file(x, size)
+            done.append(x)
+        except Exception as e:
+            failed.append({"path": x, "error": str(e)})
+    return {"done": done, "failed": failed}
+
+
+def r_compress_find(b):
+    folders = [f for f in b.get("folders", []) if isinstance(f, str) and os.path.isdir(f)]
+    if not folders:
+        return {"error": "حدد مجلداً واحداً على الأقل"}, 400
+    kinds = [k for k in b.get("kinds", ["image", "video"]) if k in ("image", "video")]
+    if not COMP.find({"folders": folders, "kinds": kinds, "min_image": int(b.get("min_image", 1048576)),
+                      "min_video": int(b.get("min_video", 52428800))}):
+        return {"error": "توجد عملية قيد التنفيذ"}, 409
+    return {"ok": True}
+
+
+def r_compress_run(b):
+    level = b.get("level", "medium")
+    if level not in compress.LEVELS:
+        return {"error": "مستوى غير صالح"}, 400
+    paths = [x for x in b.get("paths", []) if isinstance(x, str)]
+    if not paths:
+        return {"error": "حدد ملفاً واحداً على الأقل"}, 400
+    if not COMP.run(paths, level, int(b.get("max_dim") or 0), int(b.get("max_h") or 0)):
+        return {"error": "توجد عملية قيد التنفيذ"}, 409
+    return {"ok": True}
+
+
+def r_organize_plan(b):
+    folder = b.get("folder", "")
+    if not isinstance(folder, str) or not os.path.isdir(folder):
+        return {"error": "المجلد غير موجود"}, 400
+    mode = b.get("mode", "type") if b.get("mode") in ("type", "date", "type_date") else "type"
+    return organize.plan(folder, mode, int(b.get("min_age", 0)))
+
+
+def r_organize_apply(b):
+    folder = b.get("folder", "")
+    if not isinstance(folder, str) or not os.path.isdir(folder):
+        return {"error": "المجلد غير موجود"}, 400
+    if os.path.normcase(os.path.abspath(folder)).rstrip("\\") in [os.path.normcase(r["path"]).rstrip("\\") for r in list_roots() if r["kind"] == "drive"]:
+        return {"error": "لا يمكن ترتيب جذر القرص مباشرة"}, 400
+    mode = b.get("mode", "type") if b.get("mode") in ("type", "date", "type_date") else "type"
+    return organize.apply(folder, mode, STORE, int(b.get("min_age", 0)))
+
+
+def r_vendor_open(b):
+    try:
+        return system.open_vendor(b.get("id", ""))
+    except (ValueError, OSError) as e:
+        return {"error": str(e)}, 400
+
+
+ROUTES = {
+    "/api/space/scan": r_space_scan,
+    "/api/space/cancel": lambda b: (SPACE.cancel(), {"ok": True})[-1],
+    "/api/space/recycle": r_space_recycle,
+    "/api/compress/find": r_compress_find,
+    "/api/compress/run": r_compress_run,
+    "/api/compress/cancel": lambda b: (COMP.cancel(), {"ok": True})[-1],
+    "/api/organize/plan": r_organize_plan,
+    "/api/organize/apply": r_organize_apply,
+    "/api/organize/undo": lambda b: organize.undo(str(b.get("batch", "")), STORE),
+    "/api/vendor/open": r_vendor_open,
+    "/api/temp/scan": lambda b: (TEMP.start(), {"ok": True})[-1],
+    "/api/temp/clean": r_temp_clean,
+    "/api/sysfiles/scan": lambda b: (SYSF.start(), {"ok": True})[-1],
+    "/api/sysfiles/act": r_sys_act,
+    "/api/health/scan": lambda b: (HEALTH.start(), {"ok": True})[-1],
+    "/api/health/updates": lambda b: (HEALTH.check_updates(), {"ok": True})[-1],
+    "/api/health/install": r_drivers_install,
+    "/api/devmgmt": r_devmgmt,
+    "/api/elevate": r_elevate,
+    "/api/update/check": lambda b: (UPDATER.check(), {"ok": True})[-1],
+    "/api/update/download": lambda b: {"ok": UPDATER.download()},
+    "/api/update/install": r_update_install,
+    "/api/settings": r_settings,
+    "/api/scan": r_scan,
+    "/api/pause": lambda b: (SCANNER.pause(), TOOLS.pause(), {"ok": True})[-1],
+    "/api/resume": lambda b: (SCANNER.resume(), TOOLS.resume(), {"ok": True})[-1],
+    "/api/cancel": lambda b: (SCANNER.cancel(), {"ok": True})[-1],
+    "/api/tools/start": r_tools_start,
+    "/api/tools/cancel": lambda b: (TOOLS.cancel(), {"ok": True})[-1],
+    "/api/open": r_open,
+    "/api/act": r_act,
+    "/api/restore": r_restore,
+    "/api/export": r_export,
+    "/api/validate": r_validate,
+    "/api/pick_folder": r_pick_folder,
+    "/api/clear_cache": r_clear_cache,
+}
+
+
+class Server(ThreadingHTTPServer):
+    # على ويندوز SO_REUSEADDR بيخلي نسختين يمسكوا نفس المنفذ، فبنمنعه
+    allow_reuse_address = False
+    daemon_threads = True
+
+
+def make_server():
+    for port in range(8765, 8800):
+        try:
+            return Server(("127.0.0.1", port), Handler)
+        except OSError:
+            continue
+    raise OSError("لا يوجد منفذ متاح")

@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>بصمة</title>
+<link rel="icon" href="/ui/logo.svg">
+<link rel="stylesheet" href="/ui/app.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <linearGradient id="gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c5cff"/><stop offset="1" stop-color="#22d3ee"/></linearGradient>
+  <linearGradient id="pg" x1="0" x2="1"><stop offset="0" stop-color="#7c5cff"/><stop offset="1" stop-color="#22d3ee"/></linearGradient>
+</defs></svg>
+<div class="win">
+  <nav class="side" id="side">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 120 120"><path d="M60 8l42 15v30c0 28-18 50-42 59C36 103 18 81 18 53V23z" fill="url(#gl)"/>
+        <g fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"><path d="M40 52a20 20 0 0 1 40 0"/><path d="M46 82c-2-6-3-12-3-19a17 17 0 0 1 34 0c0 5 0 10-1 15"/><path d="M60 60c0 11-2 21-5 28"/><path d="M53 63a7 7 0 0 1 14 0c0 9-1 17-3 23"/></g></svg>
+      <div><b>بصمة</b><span>درعك الذكي.. ببصمتك</span></div>
+    </div>
+    <div class="navs">
+      <button class="nav" data-go="dash" style="--h:#7c5cff"><span class="t"><span data-icon="gauge"></span></span><span class="l">حالة جهازك</span><span class="cnt" id="cntDash" hidden></span></button>
+      <button class="nav" data-go="health" style="--h:#ff5d8f"><span class="t"><span data-icon="heart"></span></span><span class="l">صحة الجهاز</span><span class="cnt warn" id="cntHealth" hidden></span></button>
+
+      <div class="grp">تنظيف</div>
+      <button class="nav" data-go="temp" style="--h:#22d3ee"><span class="t"><span data-icon="sparkles"></span></span><span class="l">ملفات مؤقتة</span><span class="cnt" id="cntTemp" hidden></span></button>
+      <button class="nav" data-go="home" style="--h:#22d3ee"><span class="t"><span data-icon="copy"></span></span><span class="l">ملفات مكررة</span><span class="dotbadge busy" id="scanDot" hidden></span><span class="cnt" id="cntDups" hidden></span></button>
+      <button class="nav" data-go="sysfiles" style="--h:#22d3ee"><span class="t"><span data-icon="db"></span></span><span class="l">ملفات النظام</span><span class="cnt" id="cntSys" hidden></span></button>
+      <button class="nav" data-go="soon" data-title="الخصوصية" data-ic="lock" style="--h:#22d3ee"><span class="t"><span data-icon="lock"></span></span><span class="l">الخصوصية</span><span class="soon">قريباً</span></button>
+
+      <div class="grp">مساحة</div>
+      <button class="nav" data-go="space" style="--h:#ffb547"><span class="t"><span data-icon="pie"></span></span><span class="l">محلل المساحة</span></button>
+      <button class="nav" data-go="tools" style="--h:#ffb547"><span class="t"><span data-icon="bigfile"></span></span><span class="l">ملفات كبيرة</span></button>
+      <button class="nav" data-go="compress" style="--h:#ffb547"><span class="t"><span data-icon="compress"></span></span><span class="l">الضاغط</span><span class="dotbadge busy" id="compDot" hidden></span></button>
+      <button class="nav" data-go="organize" style="--h:#ffb547"><span class="t"><span data-icon="organize"></span></span><span class="l">منظم الملفات</span></button>
+
+      <div class="grp">برامج</div>
+      <button class="nav" data-go="soon" data-title="البرامج" data-ic="apps" style="--h:#34e3a1"><span class="t"><span data-icon="apps"></span></span><span class="l">البرامج</span><span class="soon">قريباً</span></button>
+      <button class="nav" data-go="soon" data-title="بدء التشغيل" data-ic="rocket" style="--h:#34e3a1"><span class="t"><span data-icon="rocket"></span></span><span class="l">بدء التشغيل</span><span class="soon">قريباً</span></button>
+      <button class="nav" data-go="soon" data-title="تحديثات البرامج" data-ic="refresh" style="--h:#34e3a1"><span class="t"><span data-icon="refresh"></span></span><span class="l">التحديثات</span><span class="soon">قريباً</span></button>
+
+      <div class="grp">أمان</div>
+      <button class="nav" data-go="soon" data-title="فاحص الأمان" data-ic="shield" style="--h:#a78bfa"><span class="t"><span data-icon="shield"></span></span><span class="l">الأمان</span><span class="soon">قريباً</span></button>
+    </div>
+    <div class="navs bottom">
+      <button class="nav" data-go="soon" data-title="التنظيف المجدول" data-ic="calendar" style="--h:#8a8fb0"><span class="t"><span data-icon="calendar"></span></span><span class="l">التنظيف المجدول</span><span class="soon">قريباً</span></button>
+      <button class="nav" data-go="history" style="--h:#8a8fb0"><span class="t"><span data-icon="history"></span></span><span class="l">السجل</span></button>
+      <button class="nav" data-go="settings" style="--h:#8a8fb0"><span class="t"><span data-icon="settings"></span></span><span class="l">الإعدادات</span></button>
+    </div>
+  </nav>
+
+  <main class="main">
+    <!-- ================= حالة جهازك ================= -->
+    <section class="screen on" id="dash">
+      <div class="top"><div><h1 id="greet">مرحباً</h1><div class="sub">نظرة عامة على حالة الجهاز والعناصر التي تتطلب الانتباه</div></div>
+        <div class="row" style="margin-right:auto"><span class="adminchip" id="adminChip"></span></div></div>
+      <div class="dhero">
+        <div class="glass scorecard">
+          <div class="scorering">
+            <svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="86" stroke="var(--line)" stroke-width="14" fill="none"/>
+              <circle id="scoreArc" cx="100" cy="100" r="86" stroke="url(#pg)" stroke-width="14" fill="none" stroke-linecap="round" stroke-dasharray="540" stroke-dashoffset="540" transform="rotate(-90 100 100)"/></svg>
+            <div><b id="scoreNum">—</b><span>من 100</span></div>
+          </div>
+          <div><h2 id="scoreTitle">جارٍ فحص الجهاز...</h2><p class="small" id="scoreSub">يستغرق الفحص أقل من دقيقة</p></div>
+        </div>
+        <div class="glass todo"><div class="secttl" style="margin:0 0 6px"><h3>عناصر تتطلب الانتباه</h3><span class="small" id="todoHint"></span></div><div id="todoList"></div></div>
+      </div>
+      <div class="kpis4" id="liveKpis"></div>
+      <div class="secttl"><h3>الأقراص</h3></div>
+      <div class="drives" id="dashDrives"></div>
+    </section>
+
+    <!-- ================= صحة الجهاز ================= -->
+    <section class="screen" id="health">
+      <div class="top"><div><h1>صحة الجهاز</h1><div class="sub">حالة المكونات، وبرامج التشغيل، والمواصفات الكاملة للجهاز</div></div>
+        <div class="row" style="margin-right:auto">
+          <button class="btn ghost sm" id="copySpecs"><span data-icon="copy" data-size="sm"></span> نسخ المواصفات</button>
+          <button class="btn ghost sm" id="healthRe"><span data-icon="refresh" data-size="sm"></span> إعادة الفحص</button></div></div>
+      <div id="healthBody"></div>
+    </section>
+
+    <!-- ================= ملفات مؤقتة ================= -->
+    <section class="screen" id="temp">
+      <div class="top"><div><h1>ملفات مؤقتة</h1><div class="sub">ملفات ينشئها النظام والبرامج بشكل مؤقت ولا حاجة إليها لاحقاً. حذفها آمن ويتم بشكل نهائي</div></div>
+        <div class="row" style="margin-right:auto">
+          <button class="btn ghost sm" id="tempRe"><span data-icon="refresh" data-size="sm"></span> إعادة الحساب</button>
+          <button class="btn" id="tempClean" disabled><span data-icon="sparkles" data-size="sm"></span> <span id="tempCleanLbl">تنظيف</span></button></div></div>
+      <div id="tempBody"></div>
+    </section>
+
+    <!-- ================= ملفات النظام ================= -->
+    <section class="screen" id="sysfiles">
+      <div class="top"><div><h1>ملفات النظام الكبيرة</h1><div class="sub">ملفات نظام كبيرة الحجم يمكن الاستغناء عنها. يرافق كل عنصر شرح، والقرار لك</div></div>
+        <button class="btn ghost sm" id="sysRe" style="margin-right:auto"><span data-icon="refresh" data-size="sm"></span> إعادة الحساب</button></div>
+      <div id="sysBody"></div>
+    </section>
+
+    <!-- ================= محلل المساحة ================= -->
+    <section class="screen" id="space">
+      <div class="top"><div><h1>محلل المساحة</h1><div class="sub">عرض مرئي لتوزيع المساحة على المجلدات والملفات، لمعرفة ما يستهلك مساحة القرص</div></div>
+        <div class="row" style="margin-right:auto"><select class="input" id="spaceRoot"></select>
+          <button class="btn" id="spaceRun"><span data-icon="pie" data-size="sm"></span> تحليل</button></div></div>
+      <div id="spaceBody"></div>
+    </section>
+
+    <!-- ================= الضاغط ================= -->
+    <section class="screen" id="compress">
+      <div class="top"><div><h1>الضاغط</h1><div class="sub">تقليل حجم الصور ومقاطع الفيديو مع الحفاظ على جودة مناسبة. تُنقل النسخ الأصلية إلى سلة المحذوفات</div></div></div>
+      <div id="compBody"></div>
+    </section>
+
+    <!-- ================= منظم الملفات ================= -->
+    <section class="screen" id="organize">
+      <div class="top"><div><h1>منظم الملفات</h1><div class="sub">ترتيب ملفات المجلد في مجلدات فرعية حسب النوع أو التاريخ، مع إمكانية التراجع الكامل</div></div></div>
+      <div id="orgBody"></div>
+    </section>
+
+    <!-- ================= المكررات: الإعداد ================= -->
+    <section class="screen" id="home">
+      <div class="top"><div><h1>ملفات مكررة</h1><div class="sub">البحث عن الملفات المتطابقة تماماً، مع حرية اختيار ما يُحذف منها</div></div></div>
+      <div class="hero">
+        <div class="orbwrap">
+          <div class="pulse"></div>
+          <button class="orb" id="startScan">
+            <div class="ring"></div><div class="ring2"></div>
+            <div class="core"><div><b>ابدأ الفحص</b><span id="selCountLbl"></span></div></div>
+          </button>
+        </div>
+        <div class="glass statcard">
+          <div class="small">إجمالي المساحة المستعادة</div>
+          <div class="big gtext" id="stSaved">0</div>
+          <div class="small" id="stLast" style="margin-top:4px"></div>
+          <div class="kpis">
+            <div class="kpi"><b id="stRemoved">0</b><span>عملية</span></div>
+            <div class="kpi"><b id="stRestored">0</b><span>استرجاع</span></div>
+            <div class="kpi"><b id="stScans">0</b><span>فحص</span></div>
+          </div>
+          <button class="btn ghost sm" id="openLast" style="margin-top:14px" hidden>عرض نتائج آخر فحص</button>
+        </div>
+      </div>
+
+      <div class="secttl"><h3>مواقع البحث</h3><span class="small">يمكن اختيار أكثر من موقع</span></div>
+      <div class="places" id="places"></div>
+
+      <div class="secttl"><h3>أنواع الملفات</h3></div>
+      <div class="opts" id="types"></div>
+      <div class="opts" style="margin-top:12px">
+        <span class="small">تجاهل الملفات الأصغر من</span>
+        <select class="input" id="minSize">
+          <option value="1">بلا حد</option><option value="10240">10 ك.ب</option><option value="102400">100 ك.ب</option>
+          <option value="1048576">1 م.ب</option><option value="10485760">10 م.ب</option><option value="104857600">100 م.ب</option>
+        </select>
+      </div>
+    </section>
+
+    <!-- ================= أثناء الفحص ================= -->
+    <section class="screen" id="scan">
+      <div class="top"><div><h1 id="scanTitle">جاري الفحص...</h1><div class="sub">يمكنك متابعة استخدام الجهاز، فالفحص يعمل في الخلفية</div></div></div>
+      <div class="glass scanbox">
+        <div class="prog" id="prog">
+          <svg viewBox="0 0 260 260">
+            <circle cx="130" cy="130" r="116" stroke="var(--line)" stroke-width="14" fill="none"/>
+            <circle id="arc" cx="130" cy="130" r="116" stroke="url(#pg)" stroke-width="14" fill="none" stroke-linecap="round" stroke-dasharray="729" stroke-dashoffset="729"/></svg>
+          <div style="text-align:center"><div class="pc gtext" id="pct">0%</div><div class="small" id="eta">&nbsp;</div></div>
+        </div>
+        <div>
+          <div class="steps" id="steps"></div>
+          <div class="live">
+            <div class="kpi"><b class="gtext" id="lvWaste">0</b><span>المساحة المهدرة حتى الآن</span></div>
+            <div class="kpi"><b id="lvFiles">0</b><span>نسخة مكررة</span></div>
+            <div class="kpi"><b id="lvGroups">0</b><span>مجموعة</span></div>
+            <div class="kpi"><b id="lvSpeed">—</b><span>السرعة</span></div>
+          </div>
+          <div class="ticker" id="ticker"></div>
+          <div class="row" style="margin-top:16px">
+            <button class="btn ghost" id="pauseBtn"><span data-icon="pause" data-size="sm"></span> إيقاف مؤقت</button>
+            <button class="btn ghost" id="cancelBtn"><span data-icon="x" data-size="sm"></span> إلغاء</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= النتائج ================= -->
+    <section class="screen" id="results">
+      <div class="top" style="margin-bottom:16px">
+        <div><h1><span class="gtext" id="rsWaste">0</span> قابلة للاستعادة</h1><div class="sub" id="rsSub"></div></div>
+        <div class="row" style="margin-right:auto">
+          <button class="btn ghost sm" id="newScan"><span data-icon="search" data-size="sm"></span> فحص جديد</button>
+          <button class="btn ghost sm" id="exportBtn"><span data-icon="sheet" data-size="sm"></span> تصدير Excel</button>
+          <button class="btn ghost sm" id="clearSel">إلغاء التحديد</button>
+          <button class="btn sm" id="smartAll"><span data-icon="sparkle" data-size="sm"></span> تحديد ذكي للكل</button>
+        </div>
+      </div>
+      <div class="res" id="resWrap">
+        <div class="glass list">
+          <div class="listhead">
+            <input class="input" id="search" placeholder="البحث باسم ملف أو مجلد...">
+            <div class="opts" id="filters"></div>
+          </div>
+          <div class="groups" id="groups"></div>
+        </div>
+        <div class="glass detail" id="detail"></div>
+      </div>
+    </section>
+
+    <!-- ================= ملفات كبيرة ================= -->
+    <section class="screen" id="tools">
+      <div class="top">
+        <div><h1>الملفات الكبيرة والقديمة</h1><div class="sub">أكبر الملفات حجماً، والملفات التي لم تُستخدم منذ مدة طويلة، والمجلدات الفارغة — ضمن المواقع المحددة في قسم الملفات المكررة</div></div>
+        <button class="btn" id="toolsRun" style="margin-right:auto"><span data-icon="search" data-size="sm"></span> فحص</button>
+      </div>
+      <div class="tabs"><span class="chip on" data-ttab="large">أكبر الملفات</span><span class="chip" data-ttab="old">ملفات قديمة</span><span class="chip" data-ttab="empty">مجلدات فارغة</span>
+        <span class="small" style="margin-right:auto">الملف القديم: لم يُعدَّل منذ</span><select class="input" id="oldDays" style="padding:5px 8px;font-size:12px"><option value="180">6 أشهر</option><option value="365" selected>سنة</option><option value="730">سنتين</option><option value="1095">3 سنوات</option></select></div>
+      <div id="toolsBody"></div>
+    </section>
+
+    <!-- ================= السجل ================= -->
+    <section class="screen" id="history">
+      <div class="top">
+        <div><h1>السجل والاسترجاع</h1><div class="sub">سجل العمليات المنفذة. يمكن استعادة الملفات المنقولة إلى سلة المحذوفات أو إلى مجلد بنقرة واحدة</div></div>
+        <button class="btn ghost" id="restoreSel" style="margin-right:auto" disabled><span data-icon="undo" data-size="sm"></span> استعادة المحدد</button>
+      </div>
+      <div id="histBody"></div>
+    </section>
+
+    <!-- ================= الإعدادات ================= -->
+    <section class="screen" id="settings">
+      <div class="top"><div><h1>الإعدادات</h1><div class="sub" id="aboutLine"></div></div></div>
+      <div class="glass" id="setBody"></div>
+    </section>
+
+    <!-- ================= قريباً ================= -->
+    <section class="screen" id="soon">
+      <div class="glass empty soonbox"><div class="t big" id="soonIc"></div><h2 id="soonTitle"></h2>
+        <p class="small" style="margin-top:8px">سيتوفر هذا القسم في إصدار قادم من بصمة.</p></div>
+    </section>
+  </main>
+</div>
+
+<div class="scanpill" id="scanPill" hidden title="العودة إلى شاشة الفحص"><span>الفحص قيد التشغيل</span><span class="bar"><i id="pillBar" style="width:0%"></i></span><b id="pillPct">0%</b></div>
+<div class="dock" id="dock">
+  <div><b id="dkCount">0</b> <span class="small">ملف محدد</span> · <b class="gtext" id="dkSize">0</b></div>
+  <button class="btn ghost" id="dkMove"><span data-icon="folder" data-size="sm"></span> نقل إلى مجلد</button>
+  <button class="btn danger" id="dkRecycle"><span data-icon="trash" data-size="sm"></span> نقل إلى سلة المحذوفات</button>
+</div>
+
+<div class="overlay" id="modalBg"><div class="modal"><h3 id="mTitle"></h3><div id="mBody"></div>
+  <div class="row"><button class="btn" id="mOk">تأكيد</button><button class="btn ghost" id="mCancel">إلغاء</button></div></div></div>
+<div class="overlay" id="viewerBg"><div class="viewer" id="viewer"></div></div>
+<div class="toast" id="toast"></div>
+
+<script src="/ui/app.js"></script>
+<script src="/ui/system.js"></script>
+<script src="/ui/space.js"></script>
+<script src="/ui/update.js"></script>
+</body>
+</html>

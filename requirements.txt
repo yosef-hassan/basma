@@ -1,0 +1,6 @@
+pywebview
+pillow
+opencv-python-headless
+openpyxl
+mutagen
+psutil

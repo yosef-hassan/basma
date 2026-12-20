@@ -1,0 +1,20 @@
+# ملفات بايثون المؤقتة
+__pycache__/
+*.pyc
+.venv/
+
+# ffmpeg أكبر من حد GitHub (100MB)، بيتنزّل وقت البناء
+basma/bin/ffmpeg.exe
+
+# ملفات التجارب وبيانات المستخدم
+_p2test/
+_testdata_store/
+testdata/
+dupfinder/
+mockup/
+
+# مخرجات البناء
+build/
+dist/
+*.spec
+Output/
