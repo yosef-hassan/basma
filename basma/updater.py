@@ -52,6 +52,31 @@ class Updater:
         self.info = None
         self.file = None
 
+    def cleanup(self):
+        """بيمسح ملفات التثبيت اللي إصدارها مش أحدث من النسخة الشغالة، والتنزيلات الناقصة.
+        بيرجع المساحة اللي تحررت."""
+        folder = os.path.join(tempfile.gettempdir(), "Basma-update")
+        freed = 0
+        try:
+            names = os.listdir(folder)
+        except OSError:
+            return 0
+        cur = parse_ver(self.version)
+        for n in names:
+            path = os.path.join(folder, n)
+            low = n.lower()
+            old = low.endswith(".part") or (low.startswith("basma-setup-") and low.endswith(".exe")
+                                            and parse_ver(n) <= cur)
+            if not old or path == self.file:
+                continue
+            try:
+                size = os.path.getsize(path)
+                os.remove(path)
+                freed += size
+            except OSError:
+                pass  # ممكن يكون ملف التثبيت لسا شغال
+        return freed
+
     def status(self):
         with self.lock:
             d = dict(self.st)

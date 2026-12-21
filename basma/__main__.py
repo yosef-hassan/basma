@@ -31,6 +31,8 @@ def main():
     server.SWUP.start()
     server.PRIV.start()
     server.SEC.start()
+    # ملفات التحديثات اللي انثبتت ما عاد إلها لزوم
+    threading.Timer(10.0, server.UPDATER.cleanup).start()
     if server.STORE.settings().get("auto_update", True):
         threading.Timer(4.0, server.UPDATER.check).start()
     use_browser = "--browser" in sys.argv
