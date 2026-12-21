@@ -108,6 +108,7 @@ class StartupJob(Job):
     def __init__(self):
         super().__init__()
         self.items = []
+        self.icons = {}
 
     def start(self):
         if self.running():
@@ -134,11 +135,19 @@ class StartupJob(Job):
         items.sort(key=lambda x: (not x["enabled"], x["name"].lower()))
         with self.lock:
             self.items = items
+        # أيقونة كل برنامج من ملفه نفسه
+        from .apps import extract_icons
+        todo = [{"i": e["id"], "p": e["path"]} for e in items
+                if not e["missing"] and e["id"] not in self.icons and os.path.isfile(e["path"] or "")]
+        try:
+            self.icons.update(extract_icons(todo))
+        except Exception:
+            pass
         self.set(phase="done", finished=time.time())
 
     def get_items(self):
         with self.lock:
-            return [dict(x) for x in self.items]
+            return [dict(x, icon=x["id"] in self.icons) for x in self.items]
 
     def toggle(self, eid, enable):
         with self.lock:

@@ -153,6 +153,33 @@ $res | ConvertTo-Json -Compress
 """
 
 
+def extract_icons(todo):
+    """بتاخد [{"i": معرف, "p": مسار}] وبترجع {معرف: صورة PNG بحجم 32}."""
+    out = {}
+    if not todo:
+        return out
+    fd, path = tempfile.mkstemp(suffix=".json")
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(todo, f, ensure_ascii=False)
+    try:
+        res = run_ps(ICON_PS % path.replace("'", "''"), timeout=180) or {}
+        for k, v in res.items():
+            try:
+                out[k] = base64.b64decode(v)
+            except ValueError:
+                pass
+    finally:
+        os.remove(path)
+    return out
+
+
+def norm_name(name):
+    """اسم مبسّط للمطابقة: بدون أرقام الإصدار والرموز."""
+    n = re.sub(r"\(.*?\)|\bx64\b|\bx86\b|\b64-bit\b|\b32-bit\b", " ", str(name).lower())
+    n = re.sub(r"[\d.]+", " ", n)
+    return " ".join(re.sub(r"[^\w ]+", " ", n).split())
+
+
 # ------------------------------------------------------------------ تشغيل أداة إلغاء التثبيت
 class SHELLEXECUTEINFO(ctypes.Structure):
     _fields_ = [("cbSize", wintypes.DWORD), ("fMask", ctypes.c_ulong), ("hwnd", wintypes.HWND),
@@ -241,20 +268,7 @@ class AppsJob(Job):
 
     def _icons(self, items):
         todo = [{"i": it["id"], "p": it["icon_src"]} for it in items if it["icon_src"] and it["id"] not in self.icons]
-        if not todo:
-            return
-        fd, path = tempfile.mkstemp(suffix=".json")
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(todo, f, ensure_ascii=False)
-        try:
-            res = run_ps(ICON_PS % path.replace("'", "''"), timeout=180) or {}
-            for k, v in res.items():
-                try:
-                    self.icons[k] = base64.b64decode(v)
-                except ValueError:
-                    pass
-        finally:
-            os.remove(path)
+        self.icons.update(extract_icons(todo))
 
     def get_items(self):
         with self.lock:

@@ -19,7 +19,7 @@ from .engine import ALL_CATS, EXT_TO_CAT, Scanner, ToolsJob, norm
 from .store import Store, data_dir
 
 APP_NAME = "بصمة"
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 UI_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui")
 
 STORE = Store()
@@ -71,6 +71,25 @@ def notify(title, msg, kind="info", progress=None):
         if t:
             t.notify(title, msg)
     threading.Thread(target=run, daemon=True).start()
+
+
+def _sw_items():
+    """عناصر التحديثات مع أيقونة البرنامج المثبت المطابق بالاسم."""
+    items = SWUP.get_items()
+    if not items:
+        return items
+    if APPS.get().get("phase") == "idle" and not APPS.get_items():
+        APPS.start()  # الأيقونات بتيجي من قائمة البرامج المثبتة
+    with APPS.lock:
+        known = [(apps.norm_name(a["name"]), a["id"]) for a in APPS.items if a["id"] in APPS.icons]
+    for x in items:
+        n = apps.norm_name(x["name"])
+        tail = apps.norm_name(x["id"].split(".")[-1]) if "." in x["id"] else ""
+        hit = next((i for an, i in known if an == n), None) \
+            or next((i for an, i in known if n and (an.startswith(n) or n.startswith(an)) and min(len(an), len(n)) >= 4), None) \
+            or next((i for an, i in known if tail and len(tail) >= 4 and an.startswith(tail)), None)
+        x["icon"] = hit
+    return items
 
 
 def _collect():
@@ -255,14 +274,15 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/apps":
             return self._json({"status": APPS.get(), "items": APPS.get_items(), "task": APPS.task})
         if p == "/api/appicon":
-            data = APPS.icons.get(q.get("id", [""])[0])
+            key = q.get("id", [""])[0]
+            data = APPS.icons.get(key) or STARTUP.icons.get(key)
             if not data:
                 return self._json({"error": "not found"}, 404)
             return self._send(200, data, "image/png", {"Cache-Control": "max-age=86400"})
         if p == "/api/startup":
             return self._json({"status": STARTUP.get(), "items": STARTUP.get_items(), "admin": system.is_admin()})
         if p == "/api/swupdates":
-            return self._json({"status": SWUP.get(), "items": SWUP.get_items(), "busy": SWUP.busy()})
+            return self._json({"status": SWUP.get(), "items": _sw_items(), "busy": SWUP.busy()})
         if p == "/api/privacy":
             return self._json({"status": PRIV.get(), "result": PRIV.result})
         if p == "/api/perf":
@@ -902,8 +922,15 @@ def r_pup():
         exts = pup.match_extensions(pup.list_extensions())
     except OSError:
         exts = []
+    blocked = {}
+    for e in exts:
+        if e["exe"] not in blocked:
+            blocked[e["exe"]] = pup.blocked_ids(e["exe"])
+        e["blocked"] = e["id"] in blocked[e["exe"]]
+        e["can_block"] = pup.can_block(e["exe"])
+    removed = [r for r in (STORE.get("ext_removed") or []) if r["id"] in pup.blocked_ids(r["exe"])]
     return {"ready": st.get("phase") == "done" or bool(APPS.get_items()), "programs": pup.match_programs(APPS.get_items()),
-            "extensions": exts, "task": APPS.task, "known": len(pup.PROGRAMS) + len(pup.EXTENSIONS)}
+            "extensions": exts, "removed": removed, "task": APPS.task, "known": len(pup.PROGRAMS) + len(pup.EXTENSIONS)}
 
 
 def r_pup_openext(b):
@@ -912,6 +939,40 @@ def r_pup_openext(b):
     except (RuntimeError, OSError) as e:
         return {"error": str(e)}, 400
     return {"ok": True}
+
+
+def r_pup_ext(b):
+    """تعطيل إضافة أو تفعيلها أو إزالتها. الإزالة بتنقل ملفاتها لسلة المحذوفات."""
+    act, exe, eid = str(b.get("action", "")), str(b.get("exe", "")), str(b.get("id", ""))
+    if act == "unblock":  # إلغاء حظر إضافة أُزيلت
+        pup.set_blocked(exe, eid, False)
+        STORE.set("ext_removed", [r for r in (STORE.get("ext_removed") or []) if not (r["id"] == eid and r["exe"] == exe)])
+        return {"ok": True}
+    e = next((x for x in pup.list_extensions() if x["id"] == eid and x["exe"] == exe
+              and x["profile"] == b.get("profile", x["profile"])), None)
+    if not e:
+        return {"error": "لم يُعثر على الإضافة. أعد الفحص"}, 404
+    try:
+        if act in ("disable", "enable"):
+            pup.set_blocked(exe, eid, act == "disable")
+            return {"ok": True}
+        if act != "remove":
+            return {"error": "إجراء غير معروف"}, 400
+        if pup.browser_running(exe):
+            return {"error": f"أغلق {e['browser']} أولاً ثم أعد المحاولة", "running": True}, 409
+        if pup.can_block(exe):  # الحظر بيمنع المزامنة ترجّعها
+            pup.set_blocked(exe, eid, True)
+        moved = 0
+        for d in pup.ext_dirs(e):
+            actions.send_to_recycle_bin(d)
+            moved += 1
+        if pup.can_block(exe):
+            lst = [r for r in (STORE.get("ext_removed") or []) if not (r["id"] == eid and r["exe"] == exe)]
+            lst.append({"id": eid, "name": e["name"], "browser": e["browser"], "exe": exe, "time": time.time()})
+            STORE.set("ext_removed", lst[-30:])
+        return {"ok": True, "moved": moved}
+    except (ValueError, RuntimeError, OSError) as er:
+        return {"error": str(er)}, 400
 
 
 GUARD_KEYS = {"dl_guard", "dl_archives", "dl_all"}
@@ -997,6 +1058,7 @@ ROUTES = {
     "/api/game/toggle": r_game_toggle,
     "/api/game/set": r_game_set,
     "/api/pup/openext": r_pup_openext,
+    "/api/pup/ext": r_pup_ext,
     "/api/bg/autostart": r_bg_autostart,
     "/api/weekly/set": r_weekly_set,
     "/api/weekly/test": r_weekly_test,

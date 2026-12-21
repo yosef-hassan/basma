@@ -92,14 +92,23 @@ function renderPup() {
       ${tagOf(a)}<b class="acol sz">${a.size ? fmtSize(a.size) : "—"}</b>
       <button class="btn ghost sm" data-pupun="${esc(a.id)}" ${busy ? "disabled" : ""}>${icon("trash", "sm")} إزالة</button></div>`).join("")}</div>` : ""}
     <div class="secttl"><h3>إضافات المتصفحات</h3><span class="small">${d.extensions.length ? "" : "لا توجد إضافات مشبوهة"}</span></div>
-    ${d.extensions.length ? `<div class="glass alist">${d.extensions.map((x) => `<div class="arow">${letterTile(x.name)}
-      <div class="grow minw"><b class="ell ltr" style="text-align:right">${esc(x.name)}</b><span class="small ell">${esc(x.browser)} · ${esc(x.why)}</span></div>
-      ${tagOf(x)}<button class="btn ghost sm" data-pupext="${esc(x.exe)}" data-id="${esc(x.id)}">${icon("open", "sm")} فتح الإضافات</button></div>`).join("")}</div>`
+    ${d.extensions.length ? `<div class="glass alist">${d.extensions.map((x) => `<div class="arow extrow ${x.blocked ? "off" : ""}">${letterTile(x.name)}
+      <div class="grow minw"><b class="ell ltr" style="text-align:right">${esc(x.name)}</b><span class="small ell">${esc(x.browser)} · ${x.blocked ? "معطّلة بواسطة بصمة" : esc(x.why)}</span></div>
+      ${x.blocked ? `<span class="tag">معطّلة</span>` : tagOf(x)}
+      <button class="btn ghost sm ic" data-pupext="${esc(x.exe)}" data-id="${esc(x.id)}" title="فتح صفحة الإضافات في المتصفح">${icon("open", "sm")}</button>
+      ${x.can_block ? `<button class="btn ghost sm" data-extact="${x.blocked ? "enable" : "disable"}" data-k="${esc(x.exe + "|" + x.id + "|" + x.profile)}">${icon(x.blocked ? "check" : "ban", "sm")} ${x.blocked ? "تفعيل" : "تعطيل"}</button>` : ""}
+      <button class="btn ghost sm dangtxt" data-extact="remove" data-k="${esc(x.exe + "|" + x.id + "|" + x.profile)}">${icon("trash", "sm")} إزالة</button></div>`).join("")}</div>`
       : `<div class="glass empty" style="padding:26px"><span class="small">فُحصت إضافات Chrome و Edge و Brave و Vivaldi و Opera</span></div>`}
-    <p class="small" style="margin-top:12px">قائمة مدمجة في بصمة تضم ${num(d.known)} نمطاً للبرامج والإضافات المعروفة، وتتحدث مع تحديثات بصمة. إزالة الإضافة تتم من صفحة الإضافات في المتصفح نفسه.</p>`;
+    ${(d.removed || []).length ? `<div class="secttl"><h3>إضافات أُزيلت ومحظورة</h3><span class="small">لن تعود إلى المتصفح ما دامت محظورة</span></div>
+      <div class="glass alist">${d.removed.map((r) => `<div class="arow off">${letterTile(r.name)}
+        <div class="grow minw"><b class="ell ltr" style="text-align:right">${esc(r.name)}</b><span class="small ell">${esc(r.browser)} · أُزيلت ${agoT(r.time)}</span></div>
+        <button class="btn ghost sm" data-extact="unblock" data-k="${esc(r.exe + "|" + r.id + "|")}">${icon("undo", "sm")} إلغاء الحظر</button></div>`).join("")}</div>` : ""}
+    <p class="small" style="margin-top:12px">قائمة مدمجة في بصمة تضم ${num(d.known)} نمطاً للبرامج والإضافات المعروفة، وتتحدث مع تحديثات بصمة. يعتمد التعطيل على سياسات المتصفح الرسمية، لذا قد يعرض المتصفح عبارة «تتم إدارته بواسطة مؤسستك» ما دامت إضافة محظورة.</p>`;
 }
 $("#pupBody").addEventListener("click", async (e) => {
   const u = e.target.closest("[data-pupun]"), x = e.target.closest("[data-pupext]");
+  const ea = e.target.closest("[data-extact]");
+  if (ea) return extAction(ea.dataset.extact, ...ea.dataset.k.split("|"));
   if (x) return api("/api/pup/openext", { exe: x.dataset.pupext, id: x.dataset.id }).then(() => toast("فُتحت صفحة الإضافات في المتصفح")).catch((er) => toast(er.message, "x"));
   if (!u) return;
   const a = PU.data.programs.find((p) => p.id === u.dataset.pupun); if (!a) return;
@@ -107,6 +116,17 @@ $("#pupBody").addEventListener("click", async (e) => {
   try { await api("/api/apps/uninstall", { id: a.id }); } catch (er) { return toast(er.message, "x"); }
   go("apps");
 });
+async function extAction(act, exe, id, profile) {
+  const x = PU.data.extensions.find((i) => i.id === id && i.exe === exe) || (PU.data.removed || []).find((i) => i.id === id && i.exe === exe);
+  const nm = x ? esc(x.name) : "الإضافة", br = x ? esc(x.browser) : "المتصفح";
+  if (act === "disable" && !(await confirmBox("تعطيل الإضافة؟", `<p>ستتوقف «${nm}» عن العمل في ${br} فوراً، ولن يمكن تفعيلها من المتصفح إلا من هنا.</p><p class="small">تبقى ملفات الإضافة كما هي، ويمكنك إعادة تفعيلها من بصمة في أي وقت. قد يعرض المتصفح عبارة «تتم إدارته بواسطة مؤسستك» ما دامت معطّلة.</p>`, "تعطيل"))) return;
+  if (act === "remove" && !(await confirmBox("إزالة الإضافة؟", `<p>ستُنقل ملفات «${nm}» وبياناتها إلى سلة المحذوفات، وتُحظر في ${br} حتى لا تعود عبر المزامنة.</p><p class="small">يجب إغلاق ${br} قبل الإزالة. يمكنك إلغاء الحظر لاحقاً من هذه الشاشة ثم تثبيتها من جديد إن احتجت إليها.</p>`, "إزالة", true))) return;
+  try {
+    const r = await api("/api/pup/ext", { action: act, exe, id, profile: profile || undefined });
+    toast({ disable: "عُطّلت الإضافة", enable: "فُعّلت الإضافة من جديد", remove: "أُزيلت الإضافة ونُقلت ملفاتها إلى سلة المحذوفات", unblock: "أُلغي الحظر. يمكنك تثبيت الإضافة من متجر المتصفح" }[act]);
+  } catch (er) { return toast(er.message, "x"); }
+  loadPup();
+}
 $("#pupRe").addEventListener("click", async () => { await api("/api/apps/scan", {}).catch(() => {}); PU.data = null; renderPup(); loadPup(); });
 SCREEN_HOOKS.pup = loadPup;
 

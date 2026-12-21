@@ -171,3 +171,107 @@ def open_extensions(exe, eid=None):
     scheme = {"msedge.exe": "edge", "brave.exe": "brave", "vivaldi.exe": "vivaldi", "opera.exe": "opera"}.get(exe, "chrome")
     url = f"{scheme}://extensions/" + (f"?id={eid}" if eid and re.fullmatch(r"[a-p]{32}", eid) else "")
     subprocess.Popen([p, url], close_fds=True)
+
+
+# ------------------------------------------------------------------ تعطيل وإزالة الإضافات
+# التعطيل: سياسة ExtensionInstallBlocklist الرسمية تبع المتصفح (بمستخدم ويندوز الحالي).
+# المتصفح بيوقف الإضافة فوراً وما بيخلي حدا يفعّلها، ولما تنشال السياسة بترجع متل ما كانت.
+POLICY_KEYS = {
+    "chrome.exe": r"Software\Policies\Google\Chrome",
+    "msedge.exe": r"Software\Policies\Microsoft\Edge",
+    "brave.exe": r"Software\Policies\BraveSoftware\Brave",
+}
+POLICY_ROOT = None  # للتجارب: مفتاح بديل بدل Software\Policies
+EXT_ID = re.compile(r"[a-p]{32}")
+
+
+def _bl_path(exe):
+    base = POLICY_KEYS.get(exe)
+    if not base:
+        return None
+    if POLICY_ROOT:
+        base = POLICY_ROOT + "\\" + base.split("\\", 2)[2]
+    return base + r"\ExtensionInstallBlocklist"
+
+
+def can_block(exe):
+    return exe in POLICY_KEYS
+
+
+def blocked_ids(exe):
+    import winreg
+    path = _bl_path(exe)
+    out = {}
+    if not path:
+        return out
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, path) as k:
+            i = 0
+            while True:
+                try:
+                    name, val, _ = winreg.EnumValue(k, i)
+                except OSError:
+                    break
+                out[str(val).strip()] = name
+                i += 1
+    except OSError:
+        pass
+    return out
+
+
+def set_blocked(exe, eid, block):
+    """بيضيف الإضافة لقائمة الحظر أو بيشيلها منها. بيرجع True إذا تغيّر اشي."""
+    import winreg
+    if not EXT_ID.fullmatch(eid or ""):
+        raise ValueError("معرّف الإضافة غير صالح")
+    path = _bl_path(exe)
+    if not path:
+        raise RuntimeError("هذا المتصفح لا يدعم تعطيل الإضافات من خارجه. استخدم صفحة الإضافات")
+    cur = blocked_ids(exe)
+    if block:
+        if eid in cur or "*" in cur:
+            return False
+        names = set(cur.values())
+        n = 1
+        while str(n) in names:
+            n += 1
+        with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, path, 0, winreg.KEY_SET_VALUE) as k:
+            winreg.SetValueEx(k, str(n), 0, winreg.REG_SZ, eid)
+        return True
+    if eid not in cur:
+        return False
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, path, 0, winreg.KEY_SET_VALUE | winreg.KEY_QUERY_VALUE) as k:
+        winreg.DeleteValue(k, cur[eid])
+        left = winreg.QueryInfoKey(k)[1]
+    if not left:  # ما ضل اشي: بنشيل المفتاح الفاضي عشان يختفي «تتم إدارته بواسطة مؤسستك»
+        try:
+            winreg.DeleteKey(winreg.HKEY_CURRENT_USER, path)
+        except OSError:
+            pass
+    return True
+
+
+def browser_running(exe):
+    try:
+        import psutil
+    except ImportError:
+        return False
+    for p in psutil.process_iter(["name"]):
+        if (p.info.get("name") or "").lower() == exe:
+            return True
+    return False
+
+
+def ext_dirs(e):
+    """مجلدات الإضافة بالملف الشخصي: ملفاتها وبياناتها المحلية."""
+    local = os.environ.get("LOCALAPPDATA", "")
+    rel = next((r for b, r, x in BROWSERS if x == e["exe"]), None)
+    if not rel or not EXT_ID.fullmatch(e["id"]):
+        return []
+    prof = os.path.join(os.path.normpath(os.path.join(local, rel)), "" if e["profile"] == "Default" and e["exe"] == "opera.exe" else e["profile"])
+    out = []
+    for sub in ("Extensions", "Local Extension Settings", "Sync Extension Settings"):
+        d = os.path.join(prof, sub, e["id"])
+        if os.path.isdir(d):
+            out.append(d)
+    return out

@@ -136,7 +136,7 @@ function renderStartup() {
     <div class="glass alist">${d.items.map((x) => {
       const title = x.desc && x.desc.length < 60 ? x.desc : x.name;
       const lock = x.admin && !d.admin;
-      return `<div class="arow ${x.enabled ? "" : "off"}">${letterTile(title)}
+      return `<div class="arow ${x.enabled ? "" : "off"}">${x.icon ? `<img class="aicon" src="/api/appicon?id=${encodeURIComponent(x.id)}" alt="">` : letterTile(title)}
         <div class="grow minw"><b class="ell">${esc(title)}</b><span class="small ell">${esc(x.company || "ناشر غير معروف")} · ${esc(x.where)}</span></div>
         ${x.missing ? `<span class="tag bad">الملف غير موجود</span>` : ""}
         ${lock ? `<span class="tag warn" title="يتطلب صلاحيات المسؤول">${icon("lock", "sm")} المسؤول</span>` : ""}
@@ -170,6 +170,8 @@ async function loadSwup() {
   clearTimeout(SW.timer);
   const busy = SW.data.status.phase === "scanning" || SW.data.busy;
   if (busy) SW.timer = setTimeout(loadSwup, S.screen === "swup" ? 1500 : 5000);
+  else if (S.screen === "swup" && SW.data.items.some((x) => !x.icon) && (SW.iconTries = (SW.iconTries || 0) + 1) < 15)
+    SW.timer = setTimeout(loadSwup, 4000);  // الأيقونات بتجهز بعد فحص البرامج المثبتة
 }
 function renderSwup() {
   const d = SW.data; if (!d) return;
@@ -186,7 +188,7 @@ function renderSwup() {
       const [lbl, cls] = SW_STATE[x.state] || ["", ""];
       return `<div class="arow">
         ${x.state === "done" ? `<span class="t sm" style="--h:#34e3a1">${icon("check", "sm")}</span>` : `<input type="checkbox" data-swsel="${esc(x.id)}" ${SW.sel.has(x.id) ? "checked" : ""} ${x.state === "running" || x.state === "queued" ? "disabled" : ""}>`}
-        ${letterTile(x.name)}
+        ${x.icon ? `<img class="aicon" src="/api/appicon?id=${encodeURIComponent(x.icon)}" alt="">` : letterTile(x.name)}
         <div class="grow minw"><b class="ell">${esc(x.name)}</b><span class="small ell ltr" style="text-align:right">${esc(x.id)}</span>${x.msg ? `<span class="small" style="color:var(--red)">${esc(x.msg)}</span>` : ""}</div>
         ${x.source === "msstore" ? `<span class="tag">المتجر</span>` : ""}
         <span class="vers ltr"><span>${esc(x.version)}</span> → <b>${esc(x.available)}</b></span>

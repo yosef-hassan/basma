@@ -36,10 +36,14 @@ def main():
     traymod.write_lock(port)
     # إذا بصمة مضاف لبدء التشغيل (من خيار التثبيت مثلاً) بنعتبر التشغيل بالخلفية مفعّل
     # (بس إذا القيمة بتشغّل نفس هالنسخة، ما منلمس قيمة نسخة تانية)
-    if traymod.autostart_is_me() and not server.STORE.settings().get("run_background"):
-        server.STORE.save_settings({"run_background": True})
+    if traymod.autostart_is_me():
+        if not server.STORE.settings().get("run_background"):
+            server.STORE.save_settings({"run_background": True})
         if "--background" not in traymod.autostart_value():
-            traymod.set_autostart(True)  # بنحدّث الأمر ليشتغل بدون نافذة
+            try:
+                traymod.set_autostart(True)  # بنحدّث الأمر ليشتغل بدون نافذة
+            except OSError:
+                pass
     # فحوصات خفيفة بالخلفية عشان لوحة "حالة جهازك" تكون جاهزة
     server.TEMP.start()
     server.SYSF.start()
