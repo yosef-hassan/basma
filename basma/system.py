@@ -105,8 +105,9 @@ def folder_size(path, older_than=0, limit_time=20):
     return total, count
 
 
-def delete_inside(path, older_than=0):
-    """بيحذف الملفات جوا مجلد (مش المجلد نفسه). الملفات المستخدمة هلأ بنتخطاها."""
+def delete_inside(path, older_than=0, on_file=None):
+    """بيحذف الملفات جوا مجلد (مش المجلد نفسه). الملفات المستخدمة هلأ بنتخطاها.
+    on_file(size, ok) بتنستدعى بعد كل ملف عشان نعرض التقدم."""
     freed = n = failed = 0
     cutoff = time.time() - older_than
     dirs = []
@@ -136,8 +137,12 @@ def delete_inside(path, older_than=0):
                         os.remove(e.path)
                     freed += st.st_size
                     n += 1
+                    if on_file:
+                        on_file(st.st_size, True)
                 except OSError:
                     failed += 1
+                    if on_file:
+                        on_file(0, False)
     for d in sorted(dirs, key=len, reverse=True):
         try:
             os.rmdir(d)
@@ -213,6 +218,7 @@ class TempJob(Job):
     def __init__(self):
         super().__init__()
         self.result = None
+        self.cleaning = None  # تقدم التنظيف الحالي
 
     def start(self):
         if self.running():
@@ -255,36 +261,56 @@ class TempJob(Job):
         admin = is_admin()
         total = 0
         report = []
-        for key, name, desc, ic, dirs_fn, age, default, need_admin in TEMP_CATS:
-            if key not in keys or (need_admin and not admin):
-                continue
-            freed = n = failed = 0
-            if key == "recycle":
-                size, count = _recycle_info()
-                # 0x7 = بدون تأكيد، بدون شريط تقدم، بدون صوت
-                if ctypes.windll.shell32.SHEmptyRecycleBinW(None, None, 0x7) in (0, -2147418113):
-                    freed, n = size, count
-            elif key == "thumbs":
-                for d in dirs_fn():
-                    for f in _only_thumbs(d):
-                        try:
-                            s = os.path.getsize(f)
-                            os.remove(f)
-                            freed += s
-                            n += 1
-                        except OSError:
-                            failed += 1
+        todo = [c for c in TEMP_CATS if c[0] in keys and not (c[7] and not admin)]
+        sizes = {c["key"]: c for c in (self.result or {}).get("cats", [])}
+        cp = self.cleaning = {"target": sum(sizes.get(c[0], {}).get("size", 0) for c in todo),
+                              "target_files": sum(sizes.get(c[0], {}).get("count", 0) for c in todo),
+                              "freed": 0, "files": 0, "skipped": 0, "step": 0, "steps": len(todo),
+                              "current": "", "started": time.time()}
+
+        def tick(size, ok):
+            if ok:
+                cp["freed"] += size
+                cp["files"] += 1
             else:
-                for d in dirs_fn():
-                    if d and os.path.isdir(d):
-                        a, b, c = delete_inside(d, age)
-                        freed += a
-                        n += b
-                        failed += c
-            total += freed
-            report.append({"key": key, "name": name, "freed": freed, "files": n, "skipped": failed})
-            if freed:
-                store.add_history(name, freed, "clean", None, "temp")
+                cp["skipped"] += 1
+
+        try:
+            for i, (key, name, desc, ic, dirs_fn, age, default, need_admin) in enumerate(todo):
+                cp["step"], cp["current"] = i + 1, name
+                freed = n = failed = 0
+                if key == "recycle":
+                    size, count = _recycle_info()
+                    # 0x7 = بدون تأكيد، بدون شريط تقدم، بدون صوت
+                    if ctypes.windll.shell32.SHEmptyRecycleBinW(None, None, 0x7) in (0, -2147418113):
+                        freed, n = size, count
+                        cp["freed"] += size
+                        cp["files"] += count
+                elif key == "thumbs":
+                    for d in dirs_fn():
+                        for f in _only_thumbs(d):
+                            try:
+                                s = os.path.getsize(f)
+                                os.remove(f)
+                                freed += s
+                                n += 1
+                                tick(s, True)
+                            except OSError:
+                                failed += 1
+                                tick(0, False)
+                else:
+                    for d in dirs_fn():
+                        if d and os.path.isdir(d):
+                            a, b, c = delete_inside(d, age, tick)
+                            freed += a
+                            n += b
+                            failed += c
+                total += freed
+                report.append({"key": key, "name": name, "freed": freed, "files": n, "skipped": failed})
+                if freed:
+                    store.add_history(name, freed, "clean", None, "temp")
+        finally:
+            self.cleaning = None
         self.start()  # نعيد الحساب
         return {"freed": total, "report": report}
 

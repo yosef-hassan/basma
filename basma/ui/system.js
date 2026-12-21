@@ -223,16 +223,37 @@ $("#tempClean").addEventListener("click", async () => {
   const hasBin = S.tempSel.has("recycle");
   if (!(await confirmBox("تنظيف الملفات المؤقتة", `<p>سيتم حذف <b>${fmtSize(total)}</b> من العناصر التالية:</p><p class="small">${cats.map((c) => esc(c.name)).join("، ")}</p>
     <p class="small">الحذف نهائي، علماً أن هذه الملفات غير ضرورية ويُعاد إنشاؤها تلقائياً عند الحاجة.${hasBin ? ` <b style="color:var(--amber)">سيتم إفراغ سلة المحذوفات ولا يمكن استعادة محتوياتها.</b>` : ""}</p>`, "تنظيف", hasBin))) return;
-  $("#tempBody").innerHTML = loadingBox("جارٍ التنظيف...");
+  $("#tempBody").innerHTML = cleanBox(null, total);
   $("#tempClean").disabled = true;
+  // نسأل الخادم عن التقدم كل نص ثانية لحد ما يخلص التنظيف
+  let done = false;
+  (async function poll() {
+    if (done) return;
+    try { const st = await api("/api/temp"); if (!done && st.cleaning) $("#tempBody").innerHTML = cleanBox(st.cleaning, total); } catch { /* نكمل */ }
+    if (!done) setTimeout(poll, 500);
+  })();
   try {
-    const r = await api("/api/temp/clean", { keys });
+    const r = await api("/api/temp/clean", { keys }).finally(() => { done = true; });
     const skipped = r.report.reduce((a, x) => a + x.skipped, 0);
     toast(`تم تنظيف ${fmtSize(r.freed)}` + (skipped ? ` — وتم تخطي ${num(skipped)} ملف قيد الاستخدام` : ""), "sparkles");
     refreshInfo();
   } catch (er) { toast(er.message, "x"); }
   loadTemp();
 });
+function cleanBox(c, total) {
+  const target = (c && c.target) || total || 0;
+  const pct = c && target ? Math.min(100, Math.round((c.freed / target) * 100)) : 0;
+  return `<div class="glass card cleanprog">
+    <div style="display:flex;align-items:center;gap:14px"><div class="spin"></div>
+      <div class="grow"><b>جارٍ التنظيف${c && c.current ? ": " + esc(c.current) : "..."}</b>
+        <div class="small">${c ? `المرحلة ${num(c.step)} من ${num(c.steps)}` : "جارٍ التحضير"}</div></div>
+      <b class="gtext" style="font-size:22px">${pct}%</b></div>
+    <div class="meter big"><i style="width:${pct}%"></i></div>
+    <div class="small" style="display:flex;gap:18px;flex-wrap:wrap">
+      <span>تم تحرير <b>${fmtSize(c ? c.freed : 0)}</b> من ${fmtSize(target)}</span>
+      <span>${num(c ? c.files : 0)} ملف محذوف</span>
+      ${c && c.skipped ? `<span>${num(c.skipped)} ملف قيد الاستخدام تم تخطيه</span>` : ""}</div></div>`;
+}
 SCREEN_HOOKS.temp = loadTemp;
 
 /* ================================================================ ملفات النظام */

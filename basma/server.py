@@ -16,7 +16,7 @@ from .engine import ALL_CATS, EXT_TO_CAT, Scanner, ToolsJob, norm
 from .store import Store, data_dir
 
 APP_NAME = "بصمة"
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 UI_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui")
 
 STORE = Store()
@@ -185,7 +185,7 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/health":
             return self._json({"status": HEALTH.get(), "result": HEALTH.result, "updates": HEALTH.updates_status()})
         if p == "/api/temp":
-            return self._json({"status": TEMP.get(), "result": TEMP.result})
+            return self._json({"status": TEMP.get(), "result": TEMP.result, "cleaning": TEMP.cleaning})
         if p == "/api/sysfiles":
             return self._json({"status": SYSF.get(), "result": SYSF.result, "busy": SYSF.busy})
         if p == "/api/space":
