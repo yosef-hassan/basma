@@ -110,8 +110,23 @@ class SpaceJob(Job):
             if node is None:
                 return None
             kids = [self.nodes[k] for k in node[2] if k in self.nodes]
+            # أكبر المجلدات جوا كل مجلد كبير، عشان الخريطة تعرضها متداخلة
+            sub = {}
+            for k in sorted(kids, key=lambda n: n[0], reverse=True)[:12]:
+                # إذا المجلد كله تقريباً مجلد واحد (متل Users ← yosef) بننزل لجوّا لحد ما تبين التقسيمة
+                n, via = k, []
+                for _ in range(4):
+                    ch = sorted((self.nodes[c] for c in n[2] if c in self.nodes), key=lambda x: x[0], reverse=True)
+                    if ch and n[0] and ch[0][0] > 0.85 * n[0] and ch[0][2]:
+                        n = ch[0]
+                        via.append(os.path.basename(n[3].rstrip("\\/")))
+                    else:
+                        break
+                gk = sorted((self.nodes[c] for c in n[2] if c in self.nodes), key=lambda x: x[0], reverse=True)[:10]
+                sub[k[3]] = {"via": via, "deep": n[3], "items": [{"path": g[3], "name": os.path.basename(g[3].rstrip("\\/")), "size": g[0]} for g in gk if g[0] > 0]}
         items = [{"path": k[3], "name": os.path.basename(k[3].rstrip("\\/")), "size": k[0], "files": k[1],
-                  "dir": True, "denied": k[4], "protected": is_protected(k[3])} for k in kids]
+                  "dir": True, "denied": k[4], "protected": is_protected(k[3]), "kids": (sub.get(k[3]) or {}).get("items", []),
+                  "via": (sub.get(k[3]) or {}).get("via", []), "deep": (sub.get(k[3]) or {}).get("deep", k[3])} for k in kids]
         try:
             with os.scandir(node[3]) as it:
                 for e in it:

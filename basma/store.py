@@ -24,6 +24,8 @@ DEFAULT_SETTINGS = {
     "exclusions": [],
     "theme": "system",  # system | dark | light
     "auto_update": True,  # فحص التحديثات عند التشغيل
+    "auto_restore": True,  # نقطة استعادة قبل الإجراءات الكبيرة
+    "temp_alert": True,  # تنبيه عند ارتفاع الحرارة
 }
 
 

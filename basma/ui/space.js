@@ -31,33 +31,50 @@ $("#spaceRun").addEventListener("click", async () => {
   try { await api("/api/space/scan", { path: $("#spaceRoot").value }); spPath = null; spSel.clear(); loadSpace(); } catch (e) { toast(e.message, "x"); }
 });
 
-// خريطة المربعات (squarified treemap)
-function squarify(items, x, y, w, h) {
-  const out = [];
-  const total = items.reduce((a, i) => a + i.v, 0);
-  if (!total) return out;
-  const scale = (w * h) / total;
-  let rest = items.map((i) => ({ ...i, a: i.v * scale }));
-  while (rest.length) {
-    const short = Math.min(w, h);
-    let row = [], best = Infinity;
-    for (const it of rest) {
-      const r2 = [...row, it], s = r2.reduce((a, i) => a + i.a, 0);
-      const worst = Math.max(...r2.map((i) => Math.max((short * short * i.a) / (s * s), (s * s) / (short * short * i.a))));
-      if (worst > best) break;
-      best = worst; row = r2;
+// التصميم ج: ملخص دائري للمساحة، وبطاقة لكل مجلد كبير
+const SP_COLORS = ["#7c5cff", "#22d3ee", "#34e3a1", "#ffb547", "#ff5d8f", "#a78bfa", "#38bdf8", "#f472b6", "#4ade80", "#fb923c"];
+const spShade = (hex, k) => `color-mix(in srgb, ${hex} ${k}%, #0c0e1a)`;
+const spPcs = (a, b) => { const p = pct(a, b); return p < 1 ? "<1%" : Math.round(p) + "%"; };
+function spArc(r0, r1, a0, a1) {
+  const p = (r, a) => [(r * Math.sin(a)).toFixed(2), (-r * Math.cos(a)).toFixed(2)];
+  if (a1 - a0 >= Math.PI * 2 - 0.02) a1 = a0 + Math.PI * 2 - 0.02;
+  const big = a1 - a0 > Math.PI ? 1 : 0;
+  const [x0, y0] = p(r1, a0), [x1, y1] = p(r1, a1), [x2, y2] = p(r0, a1), [x3, y3] = p(r0, a0);
+  return `M${x0} ${y0} A${r1} ${r1} 0 ${big} 1 ${x1} ${y1} L${x2} ${y2} A${r0} ${r0} 0 ${big} 0 ${x3} ${y3}Z`;
+}
+function spOverview(v, items) {
+  const T = v.size || items.reduce((a, i) => a + i.size, 0);
+  if (!T) return "";
+  // أكبر 9 عناصر بلون خاص، والباقي بيتجمعوا بـ«عناصر أخرى»
+  const segs = items.slice(0, 9).map((it, n) => ({ ...it, color: SP_COLORS[n % SP_COLORS.length] }));
+  const rest = T - segs.reduce((a, i) => a + i.size, 0);
+  if (rest > T * 0.002) segs.push({ name: "عناصر أخرى", size: rest, color: "#5d6284", other: true });
+  let a = 0, svg = "";
+  segs.forEach((s) => {
+    const span = (s.size / T) * Math.PI * 2;
+    if (span > 0.004) {
+      const gap = span > 0.03 ? 0.008 : 0;
+      svg += `<path d="${spArc(84, 126, a + gap, a + span - gap)}" fill="${s.color}" ${s.dir ? `data-sp="${esc(s.deep || s.path)}"` : ""}><title>${esc(s.name)} — ${fmtSize(s.size)} (${spPcs(s.size, T)})</title></path>`;
     }
-    const s = row.reduce((a, i) => a + i.a, 0), thick = s / short;
-    let off = 0;
-    row.forEach((i) => {
-      const len = i.a / thick;
-      if (w >= h) out.push({ ...i, x, y: y + off, w: thick, h: len }); else out.push({ ...i, x: x + off, y, w: len, h: thick });
-      off += len;
-    });
-    if (w >= h) { x += thick; w -= thick; } else { y += thick; h -= thick; }
-    rest = rest.slice(row.length);
-  }
-  return out;
+    a += span;
+  });
+  const fullName = (i) => esc(i.name) + (i.via && i.via.length ? `<span class="spvia"> › ${esc(i.via.join(" › "))}</span>` : "");
+  const cards = segs.filter((s) => s.dir && s.kids && s.kids.length).slice(0, 6).map((s) => {
+    const ks = s.kids.slice(0, 4);
+    return `<div class="glass spcard" style="--c:${s.color}" data-sp="${esc(s.deep || s.path)}">
+      <div class="sptop"><div class="t md" style="--h:${s.color}">${icon("folder")}</div>
+        <div style="min-width:0;flex:1"><b class="ltr spnm">${s.protected ? icon("lock", "sm") + " " : ""}${fullName(s)}</b><span class="small">${spPcs(s.size, T)} من ${esc(v.crumbs[v.crumbs.length - 1].name)}</span></div>
+        <button class="btn ghost sm" data-spopen="${esc(s.deep || s.path)}" title="إظهار في المستكشف">${icon("open", "sm")}</button></div>
+      <div class="spsz">${fmtSize(s.size)}</div>
+      <div class="spmini">${ks.map((k, j) => `<i style="width:${pct(k.size, s.size)}%;background:${spShade(s.color, 95 - j * 15)}"></i>`).join("")}</div>
+      <div class="spks">${ks.map((k, j) => `<div data-sp="${esc(k.path)}"><span class="ltr"><span class="sev" style="background:${spShade(s.color, 95 - j * 15)}"></span> ${esc(k.name)}</span><b>${fmtSize(k.size)}</b></div>`).join("")}</div></div>`;
+  }).join("");
+  return `<div class="spdc ${cards ? "" : "solo"}">
+    <div class="glass spdonut"><div class="spring"><svg viewBox="-135 -135 270 270">${svg}</svg>
+      <div class="spcc"><b>${fmtSize(T)}</b><span class="small">${esc(v.crumbs[v.crumbs.length - 1].name)}</span></div></div>
+      <div class="spleg">${segs.slice(0, 8).map((s) => `<div ${s.dir ? `data-sp="${esc(s.deep || s.path)}"` : ""}><span class="sev" style="background:${s.color}"></span><span class="ltr">${esc(s.name)}</span><b>${spPcs(s.size, T)}</b></div>`).join("")}</div></div>
+    ${cards ? `<div class="spcards">${cards}</div>` : ""}
+  </div>`;
 }
 
 function renderSpace() {
@@ -86,9 +103,9 @@ function renderSpace() {
       <span class="small" style="margin-right:auto">${fmtSize(v.size)} · ${num(v.files)} ملف${SP.status.denied ? ` · ${num(SP.status.denied)} مجلد تعذّر الوصول إليه` : ""}</span></div>
     <div class="catbar">${cats.map(([k, c]) => `<i style="width:${pct(c.size, catTotal)}%;background:${CAT_COLOR[k]}" title="${CAT_AR[k]}: ${fmtSize(c.size)}"></i>`).join("")}</div>
     <div class="row" style="margin:8px 0 14px;gap:14px">${cats.map(([k, c]) => `<span class="small"><span class="sev" style="display:inline-block;background:${CAT_COLOR[k]}"></span> ${CAT_AR[k]} ${fmtSize(c.size)}</span>`).join("")}</div>
-    <div class="spgrid">
-      <div class="glass tmap" id="tmap"></div>
-      <div class="glass tbl splist">${items.slice(0, 200).map((i) => {
+    ${spOverview(v, items)}
+    <h3 class="sph">كل العناصر</h3>
+    <div class="glass tbl splist">${items.slice(0, 200).map((i) => {
         const can = !i.protected;
         return `<div class="tr" ${i.dir ? `data-sp="${esc(i.path)}"` : ""} style="${i.dir ? "cursor:pointer" : ""}">
           ${can ? `<span class="cbx ${spSel.has(i.path) ? "on" : ""}" data-spsel="${esc(i.path)}"></span>` : `<span title="محمي">${icon("lock", "sm")}</span>`}
@@ -97,18 +114,9 @@ function renderSpace() {
           <span class="small">${pct(i.size, v.size).toFixed(1)}%</span><b style="white-space:nowrap">${fmtSize(i.size)}</b>
           <button class="btn ghost sm" data-spopen="${esc(i.path)}" title="إظهار في المستكشف">${icon("open", "sm")}</button></div>`;
       }).join("")}${v.more ? `<div class="small" style="padding:10px 16px">و${num(v.more)} عنصر أصغر</div>` : ""}</div>
-    </div>
     ${spSel.size ? `<div class="glass selbar"><b>${num(spSel.size)}</b> عنصر محدد · <b class="gtext">${fmtSize(selSize)}</b>
       <button class="btn danger sm" id="spRecycle" style="margin-right:auto">${icon("trash", "sm")} نقل إلى سلة المحذوفات</button><button class="btn ghost sm" id="spClear">إلغاء التحديد</button></div>` : ""}
     <p class="small" style="margin-top:10px">${icon("lock", "sm")} مجلدات النظام والبرامج محمية ولا يمكن حذفها من هنا.</p>`;
-  const box = $("#tmap"), W = box.clientWidth, H = box.clientHeight;
-  const rects = squarify(top.map((i) => ({ ...i, v: i.size })), 0, 0, W, H);
-  box.innerHTML = rects.map((r) => {
-    const col = r.dir ? "#ffb547" : CAT_COLOR[r.cat] || "#8a8fb0";
-    const big = r.w > 70 && r.h > 34;
-    return `<div class="tm" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px;--c:${col}" ${r.dir ? `data-sp="${esc(r.path)}"` : ""} title="${esc(r.name)} — ${fmtSize(r.size)}">
-      ${big ? `<b class="ltr">${esc(r.name)}</b><span>${fmtSize(r.size)}</span>` : ""}</div>`;
-  }).join("");
 }
 $("#spaceBody").addEventListener("click", async (e) => {
   const t = e.target.closest("[data-spsel],[data-spopen],#spRecycle,#spClear,#spCancel,[data-sp]"); if (!t) return;
@@ -129,7 +137,6 @@ $("#spaceBody").addEventListener("click", async (e) => {
   }
   if (t.dataset.sp) { spPath = t.dataset.sp; spSel.clear(); loadSpace(); }
 });
-window.addEventListener("resize", () => { if (S.screen === "space" && SP?.view) renderSpace(); });
 SCREEN_HOOKS.space = loadSpace;
 
 /* ================================================================ الضاغط */

@@ -210,6 +210,7 @@ class AppsJob(Job):
         self.items = []
         self.icons = {}
         self.task = {"phase": "idle"}  # حالة إلغاء التثبيت الحالي
+        self.before_hook = None  # بيستدعيه الخادم قبل إلغاء التثبيت (نقطة استعادة)
 
     def start(self):
         if self.running():
@@ -286,6 +287,13 @@ class AppsJob(Job):
                 gone = not run_ps(f"@(Get-AppxPackage | ?{{$_.PackageFullName -eq '{full}'}}).Count | ConvertTo-Json")
             else:
                 exe, args = msi_fix(*split_command(app["uninstall"]))
+                if self.before_hook:
+                    self.task["step"] = "restore"
+                    try:
+                        self.task["rp"] = self.before_hook(app["name"])
+                    except Exception:  # noqa: BLE001  ما بنوقف إلغاء التثبيت إذا فشلت النقطة
+                        self.task["rp"] = "failed"
+                    self.task["step"] = "uninstall"
                 shell_run(exe, args)
                 # بعض الأدوات بتنسخ حالها وبتكمل بعملية تانية، فبنستنى المفتاح يختفي
                 deadline = time.time() + 180

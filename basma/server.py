@@ -11,12 +11,14 @@ from collections import OrderedDict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
+from . import maint, perf
+from .elevate import run_admin_ps
 from . import actions, apps, compress, privacy, schedule, security, traces, media, organize, space, startup, swupdate, system, updater
 from .engine import ALL_CATS, EXT_TO_CAT, Scanner, ToolsJob, norm
 from .store import Store, data_dir
 
 APP_NAME = "بصمة"
-VERSION = "1.0.3"
+VERSION = "1.1.0"
 UI_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui")
 
 STORE = Store()
@@ -28,7 +30,23 @@ HEALTH = system.HealthJob()
 SPACE = space.SpaceJob()
 COMP = compress.CompressJob(STORE)
 UPDATER = updater.Updater(VERSION)
+RESTORE = maint.Restore(STORE)
+REPAIR = maint.RepairJob(STORE, RESTORE)
+PERF = perf.Perf()
+THERMAL = perf.Thermal()
+_BAT = {"data": None, "ts": 0}
+
+
+def _rp_before_uninstall(name):
+    desc = RESTORE.auto_desc(f"إلغاء تثبيت {name}")
+    if not desc:
+        return None
+    r = run_admin_ps(maint.RP_FUNCS + "\n$r = New-BasmaRP $P.rp\nDone @{ ok = $true; rp = $r }", {"rp": desc}, timeout=600)
+    RESTORE.mark_auto(desc, r.get("rp"))
+    return r.get("rp")
+
 APPS = apps.AppsJob()
+APPS.before_hook = _rp_before_uninstall
 STARTUP = startup.StartupJob()
 SWUP = swupdate.SwUpdateJob()
 PRIV = privacy.PrivacyJob()
@@ -207,6 +225,14 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"status": SWUP.get(), "items": SWUP.get_items(), "busy": SWUP.busy()})
         if p == "/api/privacy":
             return self._json({"status": PRIV.get(), "result": PRIV.result})
+        if p == "/api/perf":
+            return self._json(PERF.sample())
+        if p == "/api/power":
+            return self._json(r_power())
+        if p == "/api/restore":
+            return self._json(RESTORE.state())
+        if p == "/api/repair":
+            return self._json(REPAIR.state())
         if p == "/api/security":
             return self._json({"status": SEC.get(), "result": SEC.result, "task": SEC.task})
         if p == "/api/schedule":
@@ -586,6 +612,52 @@ def r_security_run(b):
     return {"ok": True}
 
 
+def r_power():
+    if time.time() - _BAT["ts"] > 600:
+        _BAT["data"], _BAT["ts"] = perf.battery_report(), time.time()
+    live = None
+    try:
+        sb = perf.psutil.sensors_battery() if perf.psutil else None
+        if sb:
+            live = {"pct": sb.percent, "plugged": bool(sb.power_plugged),
+                    "left": sb.secsleft if sb.secsleft not in (perf.psutil.POWER_TIME_UNLIMITED, perf.psutil.POWER_TIME_UNKNOWN) else None}
+    except Exception:  # noqa: BLE001
+        pass
+    THERMAL.ensure_running()
+    if THERMAL.last is None:
+        THERMAL.read()
+    return {"battery": _BAT["data"], "live": live, "thermal": THERMAL.state(),
+            "alert": STORE.settings().get("temp_alert", True)}
+
+
+def _guard(fn):
+    try:
+        return fn()
+    except PermissionError as e:
+        return {"error": str(e)}, 400
+    except (OSError, RuntimeError, TimeoutError, ValueError) as e:
+        return {"error": str(e)}, 500
+
+
+def r_perf_kill(b):
+    return _guard(lambda: {"ok": True, "n": PERF.kill(str(b.get("exe", "")))})
+
+
+def r_restore_create(b):
+    desc = str(b.get("desc") or "").strip() or "بصمة: نقطة يدوية"
+    return _guard(lambda: {"ok": True, "info": RESTORE.create(desc, bool(b.get("enable")))})
+
+
+def r_restore_open(b):
+    return _guard(lambda: (RESTORE.open_wizard(), {"ok": True})[-1])
+
+
+def r_repair_start(b):
+    if not REPAIR.start():
+        return {"error": "الإصلاح قيد التشغيل بالفعل"}, 409
+    return {"ok": True}
+
+
 def r_device_fix(b):
     from . import devfix
     did = str(b.get("id", ""))
@@ -593,7 +665,10 @@ def r_device_fix(b):
     if not dev:
         return {"error": "لم يُعثر على الجهاز، يُرجى إعادة الفحص"}, 404
     try:
-        res = devfix.apply_fix(dev)
+        rp = RESTORE.auto_desc(f"إصلاح {dev.get('name') or 'جهاز'}")
+        res = devfix.apply_fix(dev, rp)
+        if rp:
+            RESTORE.mark_auto(rp, res.get("rp"))
     except PermissionError as e:
         return {"error": str(e)}, 400
     except (OSError, RuntimeError, TimeoutError) as e:
@@ -807,6 +882,11 @@ ROUTES = {
     "/api/security/fix": r_security_fix,
     "/api/security/remove": r_threats_remove,
     "/api/health/devfix": r_device_fix,
+    "/api/perf/kill": r_perf_kill,
+    "/api/restore/load": lambda b: _guard(lambda: {"ok": True, "info": RESTORE.load()}),
+    "/api/restore/create": r_restore_create,
+    "/api/restore/open": r_restore_open,
+    "/api/repair/start": r_repair_start,
     "/api/schedule/save": r_schedule_save,
     "/api/schedule/run": r_schedule_run,
     "/api/update/check": lambda b: (UPDATER.check(), {"ok": True})[-1],

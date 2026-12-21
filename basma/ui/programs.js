@@ -47,7 +47,10 @@ function renderAppTask() {
   const t = AP.data?.task || {}, box = $("#appTask");
   if (!t.phase || t.phase === "idle") { box.innerHTML = ""; return; }
   if (t.phase === "running") {
-    box.innerHTML = `<div class="glass taskbox"><div class="spin"></div><div class="grow"><b>جارٍ إلغاء تثبيت ${esc(t.name)}</b>
+    box.innerHTML = t.step === "restore"
+      ? `<div class="glass taskbox"><div class="spin"></div><div class="grow"><b>جارٍ إنشاء نقطة استعادة قبل إلغاء تثبيت ${esc(t.name)}</b>
+      <span class="small">وافق على طلب صلاحيات المسؤول. قد يستغرق ذلك دقيقة، ثم تبدأ أداة الإزالة</span></div></div>`
+      : `<div class="glass taskbox"><div class="spin"></div><div class="grow"><b>جارٍ إلغاء تثبيت ${esc(t.name)}</b>
       <span class="small">أكمل الخطوات في نافذة أداة الإزالة الخاصة بالبرنامج. قد تكون النافذة خلف بصمة</span></div></div>`;
   } else if (t.phase === "kept") {
     box.innerHTML = `<div class="glass taskbox warn"><span class="t" style="--h:#ffb547">${icon("x")}</span><div class="grow"><b>لم يُلغَ تثبيت ${esc(t.name)}</b>

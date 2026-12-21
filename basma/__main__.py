@@ -31,6 +31,8 @@ def main():
     server.SWUP.start()
     server.PRIV.start()
     server.SEC.start()
+    if server.STORE.settings().get("temp_alert", True):
+        server.THERMAL.ensure_running()
     # ملفات التحديثات اللي انثبتت ما عاد إلها لزوم
     threading.Timer(10.0, server.UPDATER.cleanup).start()
     if server.STORE.settings().get("auto_update", True):

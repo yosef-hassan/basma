@@ -22,6 +22,9 @@
     <div class="navs">
       <button class="nav" data-go="dash" style="--h:#7c5cff"><span class="t"><span data-icon="gauge"></span></span><span class="l">حالة جهازك</span><span class="cnt" id="cntDash" hidden></span></button>
       <button class="nav" data-go="health" style="--h:#ff5d8f"><span class="t"><span data-icon="heart"></span></span><span class="l">صحة الجهاز</span><span class="cnt warn" id="cntHealth" hidden></span></button>
+      <button class="nav" data-go="perf" style="--h:#7c5cff"><span class="t"><span data-icon="activity"></span></span><span class="l">الأداء</span></button>
+      <button class="nav" data-go="power" style="--h:#34e3a1"><span class="t"><span data-icon="battery"></span></span><span class="l">البطارية والحرارة</span><span class="cnt bad" id="cntPower" hidden></span></button>
+      <button class="nav" data-go="repair" style="--h:#ff5d8f"><span class="t"><span data-icon="wrench"></span></span><span class="l">إصلاح النظام</span><span class="dotbadge busy" id="repairDot" hidden></span></button>
 
       <div class="grp">تنظيف</div>
       <button class="nav" data-go="temp" style="--h:#22d3ee"><span class="t"><span data-icon="sparkles"></span></span><span class="l">ملفات مؤقتة</span><span class="cnt" id="cntTemp" hidden></span></button>
@@ -44,6 +47,7 @@
       <button class="nav" data-go="security" style="--h:#a78bfa"><span class="t"><span data-icon="shield"></span></span><span class="l">الأمان</span><span class="cnt bad" id="cntSec" hidden></span><span class="dotbadge" id="secDot" hidden></span></button>
     </div>
     <div class="navs bottom">
+      <button class="nav" data-go="restore" style="--h:#8a8fb0"><span class="t"><span data-icon="undo"></span></span><span class="l">نقاط الاستعادة</span></button>
       <button class="nav" data-go="schedule" style="--h:#8a8fb0"><span class="t"><span data-icon="calendar"></span></span><span class="l">التنظيف المجدول</span><span class="cnt" id="cntSched" hidden></span></button>
       <button class="nav" data-go="history" style="--h:#8a8fb0"><span class="t"><span data-icon="history"></span></span><span class="l">السجل</span></button>
       <button class="nav" data-go="settings" style="--h:#8a8fb0"><span class="t"><span data-icon="settings"></span></span><span class="l">الإعدادات</span></button>
@@ -267,6 +271,32 @@
       <div id="secBody"></div>
     </section>
 
+    <!-- ================= الأداء ================= -->
+    <section class="screen" id="perf">
+      <div class="top"><div><h1>الأداء</h1><div class="sub">استهلاك موارد الجهاز لحظياً والبرامج الأكثر استخداماً لها</div></div>
+        <span class="tag good" style="margin-right:auto">● مباشر · يتحدث كل ثانية</span></div>
+      <div id="perfBody"></div>
+    </section>
+
+    <!-- ================= البطارية والحرارة ================= -->
+    <section class="screen" id="power">
+      <div class="top"><div><h1>البطارية والحرارة</h1><div class="sub">صحة البطارية وتآكلها مع الوقت، ودرجات حرارة الجهاز وبطاقة الرسومات</div></div></div>
+      <div id="powerBody"></div>
+    </section>
+
+    <!-- ================= إصلاح النظام ================= -->
+    <section class="screen" id="repair">
+      <div class="top"><div><h1>إصلاح النظام</h1><div class="sub">فحص ملفات ويندوز الأساسية وإصلاح التالف منها باستخدام أدوات ويندوز الرسمية DISM و SFC</div></div></div>
+      <div id="repairBody"></div>
+    </section>
+
+    <!-- ================= نقاط الاستعادة ================= -->
+    <section class="screen" id="restore">
+      <div class="top"><div><h1>نقاط الاستعادة</h1><div class="sub">نسخة من إعدادات النظام وبرامج التشغيل يمكن الرجوع إليها إذا حدثت مشكلة بعد أي تغيير</div></div>
+        <button class="btn sm" id="rpNew" style="margin-right:auto"><span data-icon="plus" data-size="sm"></span> إنشاء نقطة الآن</button></div>
+      <div id="restoreBody"></div>
+    </section>
+
     <!-- ================= التنظيف المجدول ================= -->
     <section class="screen" id="schedule">
       <div class="top"><div><h1>التنظيف المجدول</h1><div class="sub">ينظّف بصمة جهازك تلقائياً في الموعد الذي تختاره، في الخلفية ودون أن يفتح نافذته</div></div>
@@ -306,5 +336,6 @@
 <script src="/ui/programs.js"></script>
 <script src="/ui/protect.js"></script>
 <script src="/ui/update.js"></script>
+<script src="/ui/maint.js"></script>
 </body>
 </html>

@@ -9,6 +9,7 @@ import os
 import re
 
 from .elevate import run_admin_ps
+from .maint import RP_PREFIX
 from .system import as_list, run_ps
 
 WINDIR = os.environ.get("WINDIR", r"C:\Windows")
@@ -103,7 +104,7 @@ def analyze(problems):
             break
 
 
-DRIVER_PS = r"""
+DRIVER_PS = RP_PREFIX + r"""
 $sig = '[DllImport("newdev.dll", SetLastError=true, CharSet=CharSet.Unicode)] public static extern bool UpdateDriverForPlugAndPlayDevices(IntPtr hwnd, string hwid, string inf, uint flags, out bool reboot);'
 $t = Add-Type -MemberDefinition $sig -Name ND -Namespace BasmaFix -PassThru
 $inf = Join-Path $env:WINDIR ('INF\' + $P.inf)
@@ -115,28 +116,28 @@ foreach ($h in $P.hw) {
 }
 Start-Sleep -Seconds 2
 $st = (Get-PnpDevice -InstanceId $P.id).Status
-Done @{ ok = $ok; reboot = $reboot; err = $err; status = [string]$st }
+Done @{ ok = $ok; reboot = $reboot; err = $err; status = [string]$st; rp = $RP }
 """
 
-RESTART_PS = r"""
+RESTART_PS = RP_PREFIX + r"""
 Disable-PnpDevice -InstanceId $P.id -Confirm:$false
 Start-Sleep -Seconds 2
 Enable-PnpDevice -InstanceId $P.id -Confirm:$false
 Start-Sleep -Seconds 2
 $st = (Get-PnpDevice -InstanceId $P.id).Status
-Done @{ ok = $true; status = [string]$st }
+Done @{ ok = $true; status = [string]$st; rp = $RP }
 """
 
 
-def apply_fix(dev):
+def apply_fix(dev, rp=None):
     """dev: عنصر من problems فيه id و fix. بيرجع {ok, status, reboot, msg}."""
     fx = dev.get("fix") or {}
     if fx.get("kind") == "driver":
-        r = run_admin_ps(DRIVER_PS, {"id": dev["id"], "inf": fx["inf"], "hw": fx["hw"]})
+        r = run_admin_ps(DRIVER_PS, {"id": dev["id"], "inf": fx["inf"], "hw": fx["hw"], "rp": rp})
         if not r.get("ok"):
             raise RuntimeError(r.get("error") or f"تعذر تثبيت برنامج التشغيل (رمز {r.get('err')})")
     else:
-        r = run_admin_ps(RESTART_PS, {"id": dev["id"]})
+        r = run_admin_ps(RESTART_PS, {"id": dev["id"], "rp": rp})
         if not r.get("ok"):
             raise RuntimeError(r.get("error") or "تعذرت إعادة تشغيل الجهاز")
     working = str(r.get("status", "")).upper() == "OK"
@@ -146,4 +147,4 @@ def apply_fix(dev):
         msg = "تم إصلاح الجهاز ويعمل الآن بشكل صحيح"
     else:
         msg = "تم تنفيذ الإجراء، لكن الجهاز ما زال لا يعمل. قد يلزم إعادة تشغيل الكمبيوتر أو تثبيت برنامج التشغيل من موقع الشركة المصنعة"
-    return {"ok": True, "working": working, "reboot": bool(r.get("reboot")), "msg": msg}
+    return {"ok": True, "working": working, "reboot": bool(r.get("reboot")), "msg": msg, "rp": r.get("rp")}

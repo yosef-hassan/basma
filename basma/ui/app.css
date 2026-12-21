@@ -309,15 +309,39 @@ select.input option { background:var(--solid) }
 .crumb.on { background:linear-gradient(135deg,rgba(124,92,255,.25),rgba(34,211,238,.1)); color:var(--text) }
 .catbar { display:flex; height:10px; border-radius:6px; overflow:hidden; background:var(--line2) }
 .catbar i { display:block; height:100% }
-.spgrid { display:grid; grid-template-columns:1.15fr 1fr; gap:16px }
-.tmap { position:relative; height:470px; overflow:hidden; padding:0 }
-.tm { position:absolute; border:2px solid var(--bg); border-radius:8px; background:linear-gradient(135deg,color-mix(in srgb,var(--c) 60%,transparent),color-mix(in srgb,var(--c) 28%,transparent));
-  padding:6px 8px; overflow:hidden; color:#fff; font-size:11.5px; display:flex; flex-direction:column; justify-content:flex-end; transition:filter .15s }
-.tm[data-sp] { cursor:pointer }
-.tm:hover { filter:brightness(1.25) }
-.tm b { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:600 }
-.tm span { opacity:.85 }
-.splist { max-height:470px; overflow:auto }
+.spdc { display:grid; grid-template-columns:320px minmax(0,1fr); gap:16px; align-items:start }
+.spdc.solo { grid-template-columns:320px }
+.spdonut { padding:20px; text-align:center }
+.spring { position:relative; width:250px; height:250px; margin:0 auto }
+.spring svg { width:250px; height:250px; display:block }
+.spring path { transition:opacity .15s; stroke:none }
+.spring path[data-sp] { cursor:pointer }
+.spring svg:hover path { opacity:.55 }
+.spring svg path:hover { opacity:1 }
+.spcc { position:absolute; inset:0; display:grid; place-content:center; pointer-events:none }
+.spcc b { font-size:26px; display:block }
+.spleg { margin-top:14px; text-align:right }
+.spleg div { display:flex; align-items:center; gap:8px; padding:5px 6px; font-size:12.5px; border-radius:8px }
+.spleg div[data-sp] { cursor:pointer }
+.spleg div[data-sp]:hover { background:var(--panel2) }
+.spleg .ltr { flex:1; text-align:right; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.spcards { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:14px }
+.spcard { padding:16px 18px; position:relative; overflow:hidden; cursor:pointer; transition:transform .15s, border-color .15s }
+.spcard::before { content:""; position:absolute; inset:0 0 auto 0; height:3px; background:var(--c) }
+.spcard:hover { transform:translateY(-2px); border-color:color-mix(in srgb, var(--c) 45%, transparent) }
+.sptop { display:flex; align-items:center; gap:12px }
+.spnm { display:block; text-align:right; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:700 }
+.spvia { color:var(--mut); font-weight:400 }
+.spsz { font-size:22px; font-weight:700; margin:12px 0 2px }
+.spmini { display:flex; height:8px; border-radius:99px; overflow:hidden; gap:2px; margin:12px 0 8px; background:var(--line2) }
+.spmini i { height:100%; display:block }
+.spks div { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:12px; color:var(--mut); padding:3px 4px; border-radius:6px }
+.spks div:hover { background:var(--panel2); color:var(--text) }
+.spks .ltr { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:flex; align-items:center; gap:6px }
+.spks .sev { width:8px; height:8px }
+.spks b { color:var(--text); font-weight:500; white-space:nowrap }
+.sph { margin:20px 0 10px; font-size:15px }
+.splist { max-height:520px; overflow:auto }
 .splist .tr { grid-template-columns:24px 40px minmax(0,1fr) auto auto auto; gap:10px; padding:8px 12px }
 .splist .tr:hover { background:var(--panel2) }
 .selbar { display:flex; align-items:center; gap:10px; padding:10px 16px; margin-top:14px }
@@ -331,7 +355,7 @@ select.input option { background:var(--solid) }
 .drvtbl .tr { grid-template-columns:90px minmax(0,1fr) minmax(0,130px) minmax(0,110px) auto }
 @media (max-width:1000px) { .drvtbl .tr { grid-template-columns:80px minmax(0,1fr) auto } .drvtbl .tr > .small { display:none } }
 @media (max-width:1150px) {
-  .spgrid { grid-template-columns:1fr }
+  .spdc { grid-template-columns:1fr }
   .dhero, .two { grid-template-columns:1fr }
   .kpis4 { grid-template-columns:repeat(2,1fr) }
   .specs { grid-template-columns:repeat(2,1fr) }
@@ -435,3 +459,28 @@ select.input option { background:var(--solid) }
 .runlist .rr:last-child { border-bottom:none }
 
 .cleanprog .meter i { transition: width .4s ease }
+
+/* ---------- الإصدار 1.1: الأداء والطاقة والإصلاح والاستعادة */
+.note.warn { background:rgba(255,181,71,.08); border-color:rgba(255,181,71,.28) }
+.tr.th { font-size:11.5px; color:var(--dim); padding-top:12px; padding-bottom:8px }
+.g2 { display:grid; grid-template-columns:1fr 1fr; gap:14px }
+.spark { width:100%; height:54px; display:block; margin-top:6px }
+.pfk .pfv { font-size:24px; font-weight:700; margin-top:10px; white-space:nowrap }
+.pfk .pfv small { font-size:12.5px; color:var(--mut); font-weight:500 }
+.pftbl .tr { grid-template-columns:34px minmax(170px,1.5fr) minmax(120px,1fr) minmax(130px,1fr) 92px 74px }
+.pfn { min-width:62px; font-size:12.5px; text-align:left; white-space:nowrap }
+.rptbl .tr { grid-template-columns:1fr 150px 120px 90px }
+.rstep { display:flex; gap:14px; align-items:flex-start; padding:16px 18px; border-bottom:1px solid var(--line) }
+.rstep:last-child { border-bottom:none }
+.rstep .n { width:30px; height:30px; border-radius:50%; display:grid; place-items:center; font-weight:700; font-size:13px; background:var(--panel2); flex:none }
+.rstep .n.ok { background:rgba(52,227,161,.15); color:var(--green) }
+.rstep .n.run { background:var(--grad); color:#fff }
+.rstep .n.warn { background:rgba(255,181,71,.15); color:var(--amber) }
+.gauge { position:relative; width:150px; height:150px; margin:6px auto }
+.gauge svg { width:150px; height:150px; transform:rotate(135deg) }
+.gauge .c { position:absolute; inset:0; display:grid; place-items:center; text-align:center }
+.gauge .c b { font-size:30px; display:block }
+.bigpct { font-size:44px; font-weight:800; line-height:1.1 }
+i.lg { display:inline-block; width:10px; height:3px; border-radius:2px; margin-left:6px; vertical-align:middle }
+@media (max-width:1100px) { .g2 { grid-template-columns:1fr } }
+.pfk b { font-size:14px; margin:0; font-weight:600 }
