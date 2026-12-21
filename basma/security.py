@@ -28,15 +28,18 @@ $o.smart=(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Expl
 $h=Get-HotFix | ?{ $_.InstalledOn } | Sort-Object InstalledOn -Descending | Select-Object -First 1
 if($h){ $o.hotfix=@{ id=$h.HotFixID; date=$h.InstalledOn.ToString('yyyy-MM-dd') } }
 $names=@{}; Get-MpThreat | %{ $names[[string]$_.ThreatID]=@{ n=$_.ThreatName; sev=[int]$_.SeverityID } }
-$o.threats=@(Get-MpThreatDetection | Sort-Object InitialDetectionTime -Descending | Select-Object -First 25 | %{
-  $t=$names[[string]$_.ThreatID]; @{ name=$(if($t){$t.n}else{'غير معروف'}); sev=$(if($t){$t.sev}else{0}); status=[int]$_.ThreatStatusID;
-    time=$_.InitialDetectionTime.ToString('yyyy-MM-dd HH:mm'); res=@($_.Resources)[0] } })
+$o.threats=@(Get-MpThreatDetection | Sort-Object LastThreatStatusChangeTime -Descending | Select-Object -First 60 | %{
+  $t=$names[[string]$_.ThreatID]; $r=[string]@($_.Resources)[0]; $f=$r -replace '^file:_',''
+  @{ name=$(if($t){$t.n}else{'غير معروف'}); sev=$(if($t){$t.sev}else{0}); status=[int]$_.ThreatStatusID; ok=[bool]$_.ActionSuccess;
+    time=$_.InitialDetectionTime.ToString('yyyy-MM-dd HH:mm'); res=$r;
+    exists=$(if($r -like 'file:_*'){ Test-Path -LiteralPath $f }else{ $true }) } })
 $o | ConvertTo-Json -Depth 4 -Compress
 """
 
 SEV = {0: "غير معروف", 1: "منخفضة", 2: "متوسطة", 4: "عالية", 5: "حرجة"}
 THREAT_STATUS = {1: "تم اكتشافه", 2: "تم تنظيفه", 3: "في العزل", 4: "تمت إزالته", 5: "مسموح به", 6: "محظور",
                  102: "فشل التنظيف", 103: "فشل العزل", 104: "فشلت الإزالة", 105: "فشل السماح", 106: "مهجور", 107: "فشل الحظر"}
+OPEN_STATUS = (1, 102, 103, 104, 107)
 OPEN = {  # صفحات إعدادات ويندوز الرسمية
     "security": "windowsdefender:", "virus": "windowsdefender://threat", "tamper": "windowsdefender://threatsettings",
     "ransom": "windowsdefender://ransomwareprotection", "firewall": "windowsdefender://network",
@@ -120,20 +123,38 @@ def build(raw):
         add("winupd", "تحديثات ويندوز", "good" if d is not None and d <= 45 else "warn",
             f"آخر تحديث مثبّت {hf['date']} ({hf['id']})" + (f"، قبل {d} يوم" if d and d > 45 else ""),
             None if d is not None and d <= 45 else "open:update", "فتح Windows Update")
-    threats = []
+    # سجل Defender بيحتفظ بكل محاولة، فبناخد آخر سجل لكل ملف بس (مرتبة من الأحدث)
+    threats, seen = [], set()
     for t in as_list(raw.get("threats")):
         if not t:
             continue
+        res = str(t.get("res") or "").replace("file:_", "")
+        if res in seen:
+            continue
+        seen.add(res)
+        sid = t.get("status")
+        gone = t.get("exists") is False
+        failed = sid in OPEN_STATUS
+        if gone and (failed or sid not in THREAT_STATUS):
+            status, is_open, done = "لم يعد الملف موجوداً", False, True
+        elif sid in THREAT_STATUS:
+            status, is_open, done = THREAT_STATUS[sid], failed, sid in (2, 3, 4, 6)
+        else:
+            status, is_open, done = ("تمت معالجته" if t.get("ok") else "غير معروف"), not t.get("ok"), bool(t.get("ok"))
         threats.append({"name": t.get("name"), "sev": SEV.get(t.get("sev"), "غير معروف"), "sev_id": t.get("sev") or 0,
-                        "status": THREAT_STATUS.get(t.get("status"), "غير معروف"), "status_id": t.get("status"),
-                        "time": t.get("time"), "res": str(t.get("res") or "").replace("file:_", "")})
-    # تهديدات لسا ما انحلت: انكشفت بس ما انعزلت أو فشل التعامل معها
-    open_t = [t for t in threats if t["status_id"] in (1, 102, 103, 104, 107)]
+                        "status": status, "status_id": sid, "open": is_open, "done": done,
+                        "time": t.get("time"), "res": res})
+        if len(threats) >= 25:
+            break
+    # تهديدات لسا ما انحلت: آخر سجل إلها فشل أو لسا مكتشفة والملف موجود
+    open_t = [t for t in threats if t["open"]]
     if open_t:
         files = len({t["res"] for t in open_t})
         checks.insert(0, {"key": "threats", "title": "تهديدات تحتاج إلى إجراء", "state": "bad",
-                          "detail": f"{len(open_t)} اكتشاف في {files} {'ملف' if files == 1 or files > 10 else 'ملفات'} لم يُعالَج بعد، أحدثها {open_t[0]['name']} في {open_t[0]['time']}",
-                          "fix": "open:history", "fix_label": "مراجعة في أمان ويندوز", "admin": False})
+                          "detail": f"{files} {'ملف مصاب' if files == 1 or files > 10 else 'ملفات مصابة'} لم تُعالَج بعد، أحدثها {open_t[0]['name']} في {open_t[0]['time']}",
+                          "fix": "remove_threats", "fix_label": "عزل التهديدات", "admin": False,
+                          "fix2": "open:history", "fix2_label": "مراجعة في أمان ويندوز",
+                          "files": sorted({t["res"] for t in open_t if t["res"]})})
     bad = sum(1 for c in checks if c["state"] == "bad")
     warn = sum(1 for c in checks if c["state"] == "warn")
     return {"checks": checks, "threats": threats, "open_threats": len(open_t), "others": others, "bad": bad, "warn": warn,
@@ -208,6 +229,37 @@ class SecurityJob(Job):
     def cancel_scan(self):
         if self.busy() and self.task.get("kind") != "update":
             _mp(["-Scan", "-Cancel"], 60)
+
+
+REMOVE_PS = r"""
+# الملفات المصابة الموجودة قبل وبعد (آخر سجل لكل ملف)
+function OpenFiles {
+  $open = @(1, 102, 103, 104, 107); $seen = @{}; $n = 0
+  Get-MpThreatDetection | Sort-Object LastThreatStatusChangeTime -Descending | ForEach-Object {
+    $r = [string]@($_.Resources)[0]
+    if (-not $seen.ContainsKey($r)) {
+      $seen[$r] = 1
+      $f = $r -replace '^file:_', ''
+      if (($open -contains $_.ThreatStatusID) -and (($r -notlike 'file:_*') -or (Test-Path -LiteralPath $f))) { $n++ }
+    }
+  }
+  $n
+}
+$before = OpenFiles
+Remove-MpThreat
+Start-Sleep -Seconds 3
+$after = OpenFiles
+Done @{ ok = $true; before = $before; after = $after }
+"""
+
+
+def remove_threats():
+    """بيطلب من Defender يعالج كل التهديدات النشطة (عزل بالحجر الصحي أو حذف حسب نوعها)."""
+    from .elevate import run_admin_ps
+    r = run_admin_ps(REMOVE_PS, timeout=600)
+    if not r.get("ok"):
+        raise RuntimeError(r.get("error") or "تعذرت إزالة التهديدات")
+    return {"ok": True, "before": r.get("before") or 0, "after": r.get("after") or 0}
 
 
 def fix(key):

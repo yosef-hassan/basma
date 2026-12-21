@@ -647,7 +647,12 @@ class HealthJob(Job):
                 continue
             problems.append({"name": p.get("name") or "جهاز غير معروف", "cls": p.get("cls") or "",
                              "code": code, "why": CM_ERRORS.get(code, f"رمز الخطأ {code}"),
-                             "missing": code in (1, 18, 28), "hw": p.get("hw") or ""})
+                             "missing": code in (1, 18, 28), "hw": p.get("hw") or "", "id": p.get("id") or ""})
+        try:
+            from . import devfix
+            devfix.analyze(problems)
+        except Exception:  # noqa: BLE001
+            pass
         ram = as_list(raw.get("ram"))
         ram_total = sum(r.get("size") or 0 for r in ram)
         mt = next((MEM_TYPES.get(r.get("type")) for r in ram if MEM_TYPES.get(r.get("type"))), "")

@@ -102,12 +102,14 @@ function renderSecurity() {
     <div class="glass" style="margin-bottom:18px">${r.checks.map((c) => `<div class="chk2"><span class="st ${c.state}"></span>
       <div class="grow"><b>${esc(c.title)}</b><span class="small">${esc(c.detail)}</span></div>
       ${c.fix ? (c.admin && !r.admin ? `<button class="btn ghost sm" data-elevate>${icon("lock", "sm")} ${esc(c.fix_label)} (المسؤول)</button>`
-        : `<button class="btn ${c.state === "bad" ? "" : "ghost"} sm" data-secfix="${c.fix}">${esc(c.fix_label)}</button>`) : ""}</div>`).join("")}</div>
+        : `<div class="row" style="gap:6px">${c.fix2 ? `<button class="btn ghost sm" data-secfix="${c.fix2}">${esc(c.fix2_label)}</button>` : ""}
+           ${SC.removing && c.fix === "remove_threats" ? `<span class="small"><span class="spin xs"></span> جارٍ العزل...</span>`
+             : `<button class="btn ${c.state === "bad" ? "" : "ghost"} sm" data-secfix="${c.fix}">${esc(c.fix_label)}</button>`}</div>`) : ""}</div>`).join("")}</div>
     <div class="sech">${icon("bug", "sm")} سجل التهديدات <span class="small">آخر ما اكتشفه Microsoft Defender</span></div>
     <div class="glass">${r.threats.length ? r.threats.map((x) => `<div class="thr"><div class="minw"><b class="ell" style="display:block">${esc(x.name)}</b><span class="small">${esc(x.time)}</span></div>
         <span class="small ell ltr" title="${esc(x.res)}">${esc(x.res)}</span>
         <span class="tag ${x.sev_id >= 4 ? "bad" : x.sev_id >= 2 ? "warn" : ""}">${esc(x.sev)}</span>
-        <span class="tag ${[2, 3, 4, 6].includes(x.status_id) ? "good" : "bad"}">${esc(x.status)}</span></div>`).join("")
+        <span class="tag ${x.done ? "good" : x.open ? "bad" : "warn"}">${esc(x.status)}</span></div>`).join("")
       : `<div class="empty" style="padding:30px"><div class="big">🛡️</div>لم يُكتشف أي تهديد</div>`}</div>`;
 }
 $("#secBody").addEventListener("click", async (e) => {
@@ -121,11 +123,29 @@ $("#secBody").addEventListener("click", async (e) => {
     return go();
   }
   const f = e.target.closest("[data-secfix]"); if (!f) return;
+  if (f.dataset.secfix === "remove_threats") return removeThreats();
   try {
     const res = await api("/api/security/fix", { key: f.dataset.secfix });
     if (res.result === "fixed") { toast("تم تطبيق الإصلاح"); loadSecurity(); }
   } catch (err) { toast(err.message, "x"); }
 });
+async function removeThreats() {
+  const c = SC.data.result.checks.find((x) => x.key === "threats"); if (!c) return;
+  const files = c.files || [];
+  const ok = await confirmBox("عزل التهديدات",
+    `<p>سيعالج Microsoft Defender جميع التهديدات النشطة، فيعزل الملفات المصابة في الحجر الصحي أو يحذفها حسب نوع التهديد:</p>
+     <div class="glass" style="max-height:180px;overflow:auto;padding:8px 12px;margin:8px 0">${files.map((x) => `<div class="small ltr ell" style="text-align:left" title="${esc(x)}">${esc(x)}</div>`).join("") || `<div class="small">—</div>`}</div>
+     <p class="small">ستتوقف هذه الملفات عن العمل. يمكن استعادة الملفات المعزولة من «سجل الحماية» في أمان ويندوز إذا كانت آمنة. يتطلب ذلك صلاحيات المسؤول.</p>`,
+    "عزل التهديدات", true);
+  if (!ok) return;
+  SC.removing = true; renderSecurity();
+  try {
+    const r = await api("/api/security/remove", {});
+    toast(r.after ? `تمت معالجة ${num(r.before - r.after)} من ${num(r.before)} تهديد، ويتبقى ${num(r.after)}` : "تم عزل جميع التهديدات", r.after ? "alert" : "check");
+  } catch (err) { toast(err.message, "x"); }
+  SC.removing = false;
+  loadSecurity();
+}
 $("#secRe").addEventListener("click", async () => { await api("/api/security/scan", {}); SC.data.status.phase = "scanning"; renderSecurity(); loadSecurity(); });
 SCREEN_HOOKS.security = loadSecurity;
 

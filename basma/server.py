@@ -16,7 +16,7 @@ from .engine import ALL_CATS, EXT_TO_CAT, Scanner, ToolsJob, norm
 from .store import Store, data_dir
 
 APP_NAME = "بصمة"
-VERSION = "1.0.2"
+VERSION = "1.0.3"
 UI_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui")
 
 STORE = Store()
@@ -586,6 +586,33 @@ def r_security_run(b):
     return {"ok": True}
 
 
+def r_device_fix(b):
+    from . import devfix
+    did = str(b.get("id", ""))
+    dev = next((p for p in (HEALTH.result or {}).get("problems", []) if p.get("id") == did), None)
+    if not dev:
+        return {"error": "لم يُعثر على الجهاز، يُرجى إعادة الفحص"}, 404
+    try:
+        res = devfix.apply_fix(dev)
+    except PermissionError as e:
+        return {"error": str(e)}, 400
+    except (OSError, RuntimeError, TimeoutError) as e:
+        return {"error": str(e)}, 500
+    HEALTH.start()
+    return res
+
+
+def r_threats_remove(b):
+    try:
+        res = security.remove_threats()
+    except PermissionError as e:
+        return {"error": str(e)}, 400
+    except (OSError, RuntimeError, TimeoutError) as e:
+        return {"error": str(e)}, 500
+    SEC.start()
+    return res
+
+
 def r_security_fix(b):
     try:
         res = security.fix(str(b.get("key", "")))
@@ -778,6 +805,8 @@ ROUTES = {
     "/api/security/run": r_security_run,
     "/api/security/cancel": lambda b: (SEC.cancel_scan(), {"ok": True})[-1],
     "/api/security/fix": r_security_fix,
+    "/api/security/remove": r_threats_remove,
+    "/api/health/devfix": r_device_fix,
     "/api/schedule/save": r_schedule_save,
     "/api/schedule/run": r_schedule_run,
     "/api/update/check": lambda b: (UPDATER.check(), {"ok": True})[-1],

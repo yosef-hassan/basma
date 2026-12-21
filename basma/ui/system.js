@@ -115,7 +115,7 @@ function renderHealth() {
       <div class="side2"><span class="tag ${g.state}">${g.state === "good" ? "يعمل" : g.state === "bad" ? "بدون برنامج تشغيل" : "به مشكلة"}</span></div></div>`).join("");
   const probRows = r.problems.map((p) => `<div class="tr"><div class="thumb">${icon("alert", "sm")}</div><div style="min-width:0"><div class="nm">${esc(p.name)}</div><div class="pth ltr">${esc(p.hw)}</div></div>
       <span class="small">${esc(p.why)}</span><span class="tag ${p.missing ? "bad" : "warn"}">${p.missing ? "مفقود" : "مشكلة"}</span>
-      <button class="btn ghost sm" data-devmgmt>إدارة الأجهزة</button></div>`).join("");
+      <div class="row" style="gap:6px;justify-content:flex-end">${devFixBtn(p)}<button class="btn ghost sm" data-devmgmt>إدارة الأجهزة</button></div></div>`).join("");
   const updRows = upd.map((u) => `<div class="tr"><div class="thumb">${icon("update", "sm")}</div><div style="min-width:0"><div class="nm ltr" style="text-align:right">${esc(u.model || u.title)}</div><div class="small">${esc(u.maker || "")} ${u.cls ? "· " + esc(u.cls) : ""}</div></div>
       <span class="small">الإصدار ${esc(u.ver || "")}</span><span class="tag warn">يتوفر تحديث</span>
       ${r.admin ? `<button class="btn ghost sm" data-install="${esc(u.title)}">تحديث</button>` : "<span></span>"}</div>`).join("");
@@ -161,7 +161,35 @@ function renderHealth() {
     <div class="secttl"><h3>مواصفات الجهاز</h3></div>
     <div class="glass card"><div class="specs">${specs.map(([ic, h, l, v, s]) => `<div class="spec">${tile(ic, h)}<div style="min-width:0"><span class="small">${l}</span><b>${esc(v || "—")}</b><span class="small">${esc(s || "")}</span></div></div>`).join("")}</div></div>`;
 }
+// زر إصلاح الجهاز: تعريف متوافق من مخزن التعريفات، أو إعادة تشغيل الجهاز
+function devFixBtn(p) {
+  if (!p.id || p.missing || !p.fix) return "";
+  if (S.devBusy === p.id) return `<span class="small"><span class="spin xs"></span> جارٍ الإصلاح...</span>`;
+  const dis = S.devBusy ? "disabled" : "";
+  return p.fix.kind === "driver"
+    ? `<button class="btn sm" data-devfix="${esc(p.id)}" ${dis}>${icon("check", "sm")} استخدام برنامج التشغيل المتوافق</button>`
+    : `<button class="btn ghost sm" data-devfix="${esc(p.id)}" ${dis}>${icon("refresh", "sm")} إعادة تشغيل الجهاز</button>`;
+}
+async function devFix(id) {
+  const p = H.result.problems.find((x) => x.id === id); if (!p) return;
+  const f = p.fix;
+  const body = f.kind === "driver"
+    ? `<p>برنامج التشغيل الحالي لـ <b>${esc(p.name)}</b> (الإصدار <span class="ltr">${esc(f.cur || "")}</span>) لا يتوافق مع برنامج تشغيل المكوّن الرئيسي المرتبط به.</p>
+       <p>سيتم تثبيت الإصدار المتوافق <b class="ltr">${esc(f.ver)}</b> الموجود مسبقاً في مخزن برامج التشغيل على جهازك.</p>
+       <p class="small">يتطلب ذلك صلاحيات المسؤول. قد يتوقف الصوت أو الجهاز لثوانٍ أثناء التثبيت، ويمكن الرجوع إلى الإصدار السابق من «إدارة الأجهزة».</p>`
+    : `<p>سيتم إيقاف <b>${esc(p.name)}</b> ثم تشغيله من جديد، وهو ما يحل كثيراً من مشكلات بدء تشغيل الأجهزة.</p>
+       <p class="small">يتطلب ذلك صلاحيات المسؤول، وقد يتوقف الجهاز لثوانٍ.</p>`;
+  if (!(await confirmBox(f.kind === "driver" ? "إصلاح برنامج التشغيل" : "إعادة تشغيل الجهاز", body, f.kind === "driver" ? "تثبيت" : "إعادة التشغيل"))) return;
+  S.devBusy = id; renderHealth();
+  try {
+    const r = await api("/api/health/devfix", { id });
+    toast(r.msg, r.working ? "check" : "alert");
+  } catch (er) { toast(er.message, "x"); }
+  S.devBusy = null;
+  renderHealthLoading(); H = null; loadHealth();
+}
 $("#healthBody").addEventListener("click", async (e) => {
+  const df = e.target.closest("[data-devfix]"); if (df) return devFix(df.dataset.devfix);
   const t = e.target.closest("#chkUpd,#installAll,[data-install],[data-devmgmt],[data-vendor]"); if (!t) return;
   if (t.dataset.vendor) return api("/api/vendor/open", { id: t.dataset.vendor }).then((r) => toast(r.tool ? "تم فتح الأداة" : "تم فتح الصفحة الرسمية في المتصفح", "open")).catch((er) => toast(er.message, "x"));
   if (t.id === "chkUpd") { await api("/api/health/updates", {}); return loadHealth(); }
