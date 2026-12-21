@@ -77,6 +77,13 @@ def run_clean(store, source="schedule"):
     from . import privacy
     cfg = {**DEFAULT, **(store.get("schedule") or {})}
     t0 = time.time()
+    gs = store.get("game_state") or {}
+    if source == "schedule" and gs.get("active") and gs.get("defer"):
+        # وضع الألعاب شغال: بنأجل التنظيف للموعد الجاي
+        run = {"ts": t0, "freed": 0, "secs": 0, "source": source, "temp": [], "privacy": [], "skipped": "game"}
+        store.set("schedule_runs", (store.get("schedule_runs") or [])[-19:] + [run])
+        store.flush()
+        return run
     temp_keys = [k for k in cfg["temp"] if k in ALLOWED_TEMP]
     freed = 0
     if temp_keys:

@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """تشغيل بصمة: python -m basma  (أو --browser لفتحه بالمتصفح)."""
+import os
 import sys
 import threading
 import webbrowser
@@ -20,9 +21,25 @@ def clean_only():
 def main():
     if "--clean" in sys.argv:
         return clean_only()
+    background = "--background" in sys.argv  # من بدء تشغيل ويندوز: بدون نافذة
+    from . import tray as traymod
+    other = traymod.other_instance()
+    if other:
+        # بصمة شغال من قبل (غالباً جنب الساعة): بنظهر نافذته بدل ما نفتح نسخة تانية
+        if not background:
+            traymod.show_other(other)
+        return
     from . import server
     httpd = server.make_server()
-    url = f"http://127.0.0.1:{httpd.server_address[1]}/"
+    port = httpd.server_address[1]
+    url = f"http://127.0.0.1:{port}/"
+    traymod.write_lock(port)
+    # إذا بصمة مضاف لبدء التشغيل (من خيار التثبيت مثلاً) بنعتبر التشغيل بالخلفية مفعّل
+    # (بس إذا القيمة بتشغّل نفس هالنسخة، ما منلمس قيمة نسخة تانية)
+    if traymod.autostart_is_me() and not server.STORE.settings().get("run_background"):
+        server.STORE.save_settings({"run_background": True})
+        if "--background" not in traymod.autostart_value():
+            traymod.set_autostart(True)  # بنحدّث الأمر ليشتغل بدون نافذة
     # فحوصات خفيفة بالخلفية عشان لوحة "حالة جهازك" تكون جاهزة
     server.TEMP.start()
     server.SYSF.start()
@@ -33,6 +50,9 @@ def main():
     server.SEC.start()
     if server.STORE.settings().get("temp_alert", True):
         server.THERMAL.ensure_running()
+    server.GUARD.ensure()
+    server.GAME.ensure_watch()
+    server.WEEKLY.ensure()
     # ملفات التحديثات اللي انثبتت ما عاد إلها لزوم
     threading.Timer(10.0, server.UPDATER.cleanup).start()
     if server.STORE.settings().get("auto_update", True):
@@ -45,29 +65,86 @@ def main():
         except Exception:
             use_browser = True
 
+    def keep_bg():
+        return bool(server.STORE.settings().get("run_background"))
+
+    def shutdown():
+        if server.GAME.active():
+            server.GAME.stop()  # بنرجّع إعدادات الطاقة والإشعارات والبرامج
+        server.SCANNER.cancel()
+        server.TOOLS.cancel()
+        server.STORE.flush()
+
+    def game_toggle():
+        server.GAME.toggle()
+        st = server.GAME.st()
+        server.notify("وضع الألعاب", "تم تفعيل وضع الألعاب" if st.get("active") else "تم إيقاف وضع الألعاب وإرجاع كل شيء كما كان")
+        tray.refresh()
+
     if use_browser:
         try:
             sys.stdout.reconfigure(encoding="utf-8")
         except Exception:
             pass
         print("بصمة شغال على:", url)
-        if "--no-open" not in sys.argv:
+
+        def b_exit():
+            shutdown()
+            os._exit(0)
+        tray = traymod.Tray(lambda: webbrowser.open(url), game_toggle, server.GAME.active, b_exit)
+        if tray.start():
+            server.WINDOW["tray"] = tray
+        server.WINDOW["show"] = lambda: webbrowser.open(url)
+        if "--no-open" not in sys.argv and not background:
             threading.Timer(0.6, lambda: webbrowser.open(url)).start()
         try:
             httpd.serve_forever()
         except KeyboardInterrupt:
             pass
+        tray.stop()
+        shutdown()
         return
 
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     window = webview.create_window(
         "بصمة", url, width=1320, height=860, min_size=(980, 660), background_color="#07080f",
-        resizable=True, maximized=True)
+        resizable=True, maximized=not background, hidden=background)
     server.WINDOW["w"] = window
+    flags = {"quit": False, "shown": not background, "told": False}
+
+    def show():
+        window.show()
+        if not flags["shown"]:
+            flags["shown"] = True
+            window.maximize()
+        else:
+            window.restore()
+
+    def on_closing():
+        if flags["quit"] or not keep_bg():
+            return True
+        # بنخفي النافذة بس، وبصمة بيضل شغال جنب الساعة
+        threading.Timer(0.05, window.hide).start()
+        if not flags["told"]:
+            flags["told"] = True
+            server.notify("بصمة يعمل في الخلفية", "تستمر حماية التنزيلات والإشعارات. افتح بصمة أو أنهِه من أيقونته بجانب الساعة.")
+        return False
+
+    def quit_all():
+        flags["quit"] = True
+        try:
+            window.destroy()
+        except Exception:
+            os._exit(0)
+
+    window.events.closing += on_closing
+    tray = traymod.Tray(show, game_toggle, server.GAME.active, quit_all)
+    if tray.start():
+        server.WINDOW["tray"] = tray
+    server.WINDOW["show"] = show
     webview.start()
-    server.SCANNER.cancel()
-    server.TOOLS.cancel()
-    server.STORE.flush()
+    tray.stop()
+    shutdown()
 
 
 if __name__ == "__main__":

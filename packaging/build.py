@@ -55,7 +55,7 @@ def pyinstaller(ver):
             "--distpath", DIST, "--workpath", WORK, "--specpath", WORK,
             "--add-data", f"{os.path.join(ROOT, 'basma', 'ui')}{sep}basma/ui",
             "--add-data", f"{os.path.join(ROOT, 'basma', 'bin')}{sep}basma/bin",
-            "--collect-submodules", "basma", "--collect-all", "webview",
+            "--collect-submodules", "basma", "--collect-all", "webview", "--collect-submodules", "pystray", "--collect-all", "winrt", "--collect-submodules", "windows_toasts",
             "--exclude-module", "tkinter", "--exclude-module", "matplotlib", "--exclude-module", "IPython",
             "--paths", ROOT, os.path.join(PKG, "basma_entry.py")]
     subprocess.run(args, check=True, cwd=ROOT)

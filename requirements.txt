@@ -4,3 +4,5 @@ opencv-python-headless
 openpyxl
 mutagen
 psutil
+pystray
+windows-toasts

@@ -63,7 +63,7 @@ ar.ClickFinish=انقر «إنهاء» لإغلاق المعالج.
 
 [CustomMessages]
 ar.DesktopIcon=إنشاء اختصار على سطح المكتب
-ar.StartupIcon=تشغيل بصمة عند بدء ويندوز
+ar.StartupIcon=تشغيل بصمة في الخلفية عند بدء ويندوز (للإشعارات وحماية التنزيلات)
 ar.Shortcuts=الاختصارات:
 ar.RunNow=تشغيل بصمة الآن
 ar.KeepData=هل تريد الاحتفاظ بسجل العمليات والإعدادات؟%n%nاختر «نعم» إذا كنت تنوي تثبيت بصمة مجدداً.
@@ -80,7 +80,7 @@ Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
 [Registry]
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Basma"; ValueData: """{app}\{#AppExe}"""; Tasks: startup; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Basma"; ValueData: """{app}\{#AppExe}"" --background"; Tasks: startup; Flags: uninsdeletevalue
 
 [Run]
 ; بعد التثبيت العادي: خيار «تشغيل بصمة الآن»
@@ -90,6 +90,7 @@ Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: IsRelaunch
 
 [UninstallRun]
 Filename: "schtasks.exe"; Parameters: "/Delete /TN ""Basma Scheduled Clean"" /F"; Flags: runhidden; RunOnceId: "DelTask"
+Filename: "reg.exe"; Parameters: "delete ""HKCU\Software\Microsoft\Windows\CurrentVersion\Run"" /v Basma /f"; Flags: runhidden; RunOnceId: "DelRun"
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}"

@@ -11,7 +11,8 @@ from collections import OrderedDict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from . import maint, perf
+from . import game, guard, maint, perf, pup, tray as traymod, weekly
+import threading
 from .elevate import run_admin_ps
 from . import actions, apps, compress, privacy, schedule, security, traces, media, organize, space, startup, swupdate, system, updater
 from .engine import ALL_CATS, EXT_TO_CAT, Scanner, ToolsJob, norm
@@ -51,7 +52,46 @@ STARTUP = startup.StartupJob()
 SWUP = swupdate.SwUpdateJob()
 PRIV = privacy.PrivacyJob()
 SEC = security.SecurityJob()
-WINDOW = {"w": None}  # بيتعبى من app.py لما تكون نافذة pywebview شغالة
+WINDOW = {"w": None, "show": None, "tray": None}  # بيتعبوا من __main__ لما تكون النافذة والأيقونة شغالين
+
+
+def notify(title, msg, kind="info", progress=None):
+    """إشعار ويندوز الحديث بشعار بصمة، وإذا ما توفر بنرجع لبالون أيقونة الساعة."""
+    from . import toast
+    t = WINDOW.get("tray")
+    if t:
+        t.log = (t.log + [{"ts": time.time(), "title": title, "msg": msg}])[-20:]
+
+    def run():
+        try:
+            if toast.show(title, msg, kind, progress, on_open=WINDOW.get("show")):
+                return
+        except Exception:  # noqa: BLE001
+            pass
+        if t:
+            t.notify(title, msg)
+    threading.Thread(target=run, daemon=True).start()
+
+
+def _collect():
+    """حالة الجهاز للتقرير الأسبوعي والإشعارات."""
+    out = {"threats": (SEC.result or {}).get("open_threats") or 0,
+           "updates": len(SWUP.items) if SWUP.get().get("phase") == "done" else None}
+    if HEALTH.result:
+        out["disks_bad"] = [(d["name"] or "") + (" (" + ", ".join(d["letters"]) + ")" if d["letters"] else "")
+                            for d in HEALTH.result["disks"] if d["state"] == "bad"]
+        out["problems"] = len(HEALTH.result["problems"])
+    if TEMP.result is not None and HEALTH.result is not None:
+        try:
+            out["score"] = dashboard()["score"]
+        except Exception:  # noqa: BLE001
+            pass
+    return out
+
+
+GUARD = guard.DownloadGuard(STORE, notify)
+GAME = game.GameMode(STORE, notify)
+WEEKLY = weekly.Weekly(STORE, notify, _collect)
 THUMBS = OrderedDict()
 
 
@@ -231,6 +271,17 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(r_power())
         if p == "/api/restore":
             return self._json(RESTORE.state())
+        if p == "/api/guard":
+            return self._json(GUARD.state())
+        if p == "/api/game":
+            return self._json(GAME.state())
+        if p == "/api/pup":
+            return self._json(r_pup())
+        if p == "/api/weekly":
+            return self._json({**WEEKLY.summary(), "cfg": WEEKLY.cfg()})
+        if p == "/api/bg":
+            return self._json({"autostart": traymod.get_autostart(), "can": traymod.autostart_cmd() is not None,
+                               "tray": WINDOW.get("tray") is not None})
         if p == "/api/repair":
             return self._json(REPAIR.state())
         if p == "/api/security":
@@ -843,7 +894,113 @@ def r_vendor_open(b):
         return {"error": str(e)}, 400
 
 
+def r_pup():
+    if APPS.get().get("phase") == "idle" and not APPS.get_items():
+        APPS.start()
+    st = APPS.get()
+    try:
+        exts = pup.match_extensions(pup.list_extensions())
+    except OSError:
+        exts = []
+    return {"ready": st.get("phase") == "done" or bool(APPS.get_items()), "programs": pup.match_programs(APPS.get_items()),
+            "extensions": exts, "task": APPS.task, "known": len(pup.PROGRAMS) + len(pup.EXTENSIONS)}
+
+
+def r_pup_openext(b):
+    try:
+        pup.open_extensions(str(b.get("exe", "")), str(b.get("id") or "") or None)
+    except (RuntimeError, OSError) as e:
+        return {"error": str(e)}, 400
+    return {"ok": True}
+
+
+GUARD_KEYS = {"dl_guard", "dl_archives", "dl_all"}
+GAME_KEYS = {"game_power", "game_dnd", "game_defer", "game_auto"}
+
+
+def r_guard_set(b):
+    STORE.save_settings({k: bool(v) for k, v in b.items() if k in GUARD_KEYS})
+    GUARD.ensure()
+    return GUARD.state()
+
+
+def r_guard_folder(b):
+    s = STORE.settings()
+    cur = [f for f in (s.get("dl_folders") or []) if isinstance(f, str)] or [guard.downloads_dir()]
+    p = str(b.get("path") or "")
+    if b.get("remove"):
+        cur = [f for f in cur if f != p]
+    elif os.path.isdir(p) and p not in cur:
+        cur.append(p)
+    STORE.save_settings({"dl_folders": cur})
+    return GUARD.state()
+
+
+def r_game_set(b):
+    patch = {k: bool(v) for k, v in b.items() if k in GAME_KEYS}
+    if isinstance(b.get("apps"), list):
+        patch["game_apps"] = [x for x in b["apps"] if isinstance(x, str) and x.lower().endswith(".exe")][:40]
+    if isinstance(b.get("exes"), list):
+        patch["game_exes"] = [x for x in b["exes"] if isinstance(x, str) and x.lower().endswith(".exe")][:40]
+    STORE.save_settings(patch)
+    GAME.ensure_watch()
+    return GAME.state()
+
+
+def r_game_toggle(b):
+    GAME.toggle()
+    t = WINDOW.get("tray")
+    if t:
+        t.refresh()
+    return GAME.state()
+
+
+def r_bg_autostart(b):
+    try:
+        traymod.set_autostart(bool(b.get("on")))
+    except (RuntimeError, OSError) as e:
+        return {"error": str(e)}, 400
+    STORE.save_settings({"run_background": bool(b.get("on"))})
+    return {"ok": True, "autostart": traymod.get_autostart()}
+
+
+def r_weekly_set(b):
+    patch = {}
+    if isinstance(b.get("day"), int) and 0 <= b["day"] <= 6:
+        patch["report_day"] = b["day"]
+    if isinstance(b.get("hour"), int) and 0 <= b["hour"] <= 23:
+        patch["report_hour"] = b["hour"]
+    for k in ("weekly_report", "notify_alerts"):
+        if k in b:
+            patch[k] = bool(b[k])
+    STORE.save_settings(patch)
+    return {"ok": True, "cfg": WEEKLY.cfg()}
+
+
+def r_weekly_test(b):
+    rep = WEEKLY.make_report(show=True)
+    if not rep:
+        return {"error": "لم يكتمل فحص الجهاز بعد، حاول بعد قليل"}, 409
+    return {"ok": True, "tray": WINDOW.get("tray") is not None}
+
+
+def r_window_show(b):
+    f = WINDOW.get("show")
+    if f:
+        f()
+    return {"ok": True}
+
+
 ROUTES = {
+    "/api/guard/set": r_guard_set,
+    "/api/guard/folder": r_guard_folder,
+    "/api/game/toggle": r_game_toggle,
+    "/api/game/set": r_game_set,
+    "/api/pup/openext": r_pup_openext,
+    "/api/bg/autostart": r_bg_autostart,
+    "/api/weekly/set": r_weekly_set,
+    "/api/weekly/test": r_weekly_test,
+    "/api/window/show": r_window_show,
     "/api/space/scan": r_space_scan,
     "/api/space/cancel": lambda b: (SPACE.cancel(), {"ok": True})[-1],
     "/api/space/recycle": r_space_recycle,

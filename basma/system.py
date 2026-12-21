@@ -48,11 +48,12 @@ def relaunch_as_admin():
     return r > 32
 
 
-def run_ps(script, timeout=90):
-    """بيشغل PowerShell وبيرجع JSON."""
+def run_ps(script, timeout=90, env=None):
+    """بيشغل PowerShell وبيرجع JSON. env: متغيرات إضافية لتمرير المسارات بأمان."""
     full = "[Console]::OutputEncoding=[Text.Encoding]::UTF8;$ErrorActionPreference='SilentlyContinue';" + script
     r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", full],
-                       capture_output=True, timeout=timeout, creationflags=CREATE_NO_WINDOW)
+                       capture_output=True, timeout=timeout, creationflags=CREATE_NO_WINDOW,
+                       env={**os.environ, **env} if env else None)
     out = r.stdout.decode("utf-8", "replace").strip()
     if not out:
         return None

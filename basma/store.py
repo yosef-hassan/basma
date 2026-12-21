@@ -26,6 +26,11 @@ DEFAULT_SETTINGS = {
     "auto_update": True,  # فحص التحديثات عند التشغيل
     "auto_restore": True,  # نقطة استعادة قبل الإجراءات الكبيرة
     "temp_alert": True,  # تنبيه عند ارتفاع الحرارة
+    "run_background": False,  # البقاء بجنب الساعة عند إغلاق النافذة والتشغيل مع ويندوز
+    "weekly_report": True, "report_day": 4, "report_hour": 12,  # الجمعة 12:00 (weekday ببايثون)
+    "notify_alerts": True,  # إشعارات فورية للمشكلات المهمة
+    "dl_guard": True, "dl_archives": True, "dl_all": False, "dl_folders": [],  # حماية التنزيلات
+    "game_apps": None, "game_power": True, "game_dnd": True, "game_defer": True, "game_auto": False, "game_exes": [],
 }
 
 

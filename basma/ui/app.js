@@ -6,6 +6,10 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const num = (n) => Number(n || 0).toLocaleString("en");
 
 const ICONS = {
+  gamepad: '<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 10.5v4M5 12.5h4"/><path d="M15.5 11.5h.01M18 14h.01"/>',
+  ban: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+  dlshield: '<path d="M12 3l8 3v6c0 5-3.5 8.5-8 9.5C7.5 20.5 4 17 4 12V6z"/><path d="M12 8v7M9 12.5l3 3 3-3"/>',
   activity: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
   therm: '<path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/>',
   wrench: '<path d="M14.7 6.3a4 4 0 0 0 5 5L22 14l-8 8-2.3-2.3a4 4 0 0 0-5-5L4 12l8-8z"/>',
@@ -681,8 +685,10 @@ function renderSettings() {
       <button class="btn ghost sm" id="clearCache">مسح الذاكرة</button></div>
     <div class="setrow"><div class="grow"><b>التحقق من التحديثات تلقائياً</b><span class="small">يتحقق البرنامج من توفر إصدار جديد عند كل تشغيل</span></div>
       <span class="switch ${s.auto_update !== false ? "on" : ""}" data-sw="auto_update"></span></div>
-    <div class="setrow" id="updRow"></div>`;
+    <div id="setExtra"></div>
+    <div class="setrow" id="updRow" style="border-top:1px solid var(--line)"></div>`;
   if (window.renderUpdateRow) renderUpdateRow();
+  if (window.renderExtraSettings) renderExtraSettings();
 }
 $("#setBody").addEventListener("click", async (e) => {
   const t = e.target.closest("[data-theme-set],[data-sw],[data-unexcl],#addExcl,#clearCache"); if (!t) return;

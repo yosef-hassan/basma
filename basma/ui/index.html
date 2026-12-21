@@ -40,13 +40,16 @@
 
       <div class="grp">برامج</div>
       <button class="nav" data-go="apps" style="--h:#34e3a1"><span class="t"><span data-icon="apps"></span></span><span class="l">البرامج المثبتة</span><span class="cnt" id="cntApps" hidden></span></button>
+      <button class="nav" data-go="pup" style="--h:#34e3a1"><span class="t"><span data-icon="ban"></span></span><span class="l">برامج غير مرغوبة</span><span class="cnt bad" id="cntPup" hidden></span></button>
       <button class="nav" data-go="startup" style="--h:#34e3a1"><span class="t"><span data-icon="rocket"></span></span><span class="l">بدء التشغيل</span><span class="cnt" id="cntStart" hidden></span></button>
       <button class="nav" data-go="swup" style="--h:#34e3a1"><span class="t"><span data-icon="refresh"></span></span><span class="l">تحديثات البرامج</span><span class="cnt" id="cntSwup" hidden></span><span class="dotbadge" id="swupDot" hidden></span></button>
 
       <div class="grp">أمان</div>
       <button class="nav" data-go="security" style="--h:#a78bfa"><span class="t"><span data-icon="shield"></span></span><span class="l">الأمان</span><span class="cnt bad" id="cntSec" hidden></span><span class="dotbadge" id="secDot" hidden></span></button>
+      <button class="nav" data-go="dlguard" style="--h:#a78bfa"><span class="t"><span data-icon="dlshield"></span></span><span class="l">حماية التنزيلات</span></button>
     </div>
     <div class="navs bottom">
+      <button class="nav" data-go="game" style="--h:#8a8fb0"><span class="t"><span data-icon="gamepad"></span></span><span class="l">وضع الألعاب</span><span class="dotbadge on" id="gameDot" hidden></span></button>
       <button class="nav" data-go="restore" style="--h:#8a8fb0"><span class="t"><span data-icon="undo"></span></span><span class="l">نقاط الاستعادة</span></button>
       <button class="nav" data-go="schedule" style="--h:#8a8fb0"><span class="t"><span data-icon="calendar"></span></span><span class="l">التنظيف المجدول</span><span class="cnt" id="cntSched" hidden></span></button>
       <button class="nav" data-go="history" style="--h:#8a8fb0"><span class="t"><span data-icon="history"></span></span><span class="l">السجل</span></button>
@@ -71,6 +74,8 @@
         <div class="glass todo"><div class="secttl" style="margin:0 0 6px"><h3>عناصر تتطلب الانتباه</h3><span class="small" id="todoHint"></span></div><div id="todoList"></div></div>
       </div>
       <div class="kpis4" id="liveKpis"></div>
+      <div class="secttl"><h3>هذا الأسبوع</h3><span id="weekHint"></span></div>
+      <div class="wkgrid" id="weekBox"></div>
       <div class="secttl"><h3>الأقراص</h3></div>
       <div class="drives" id="dashDrives"></div>
     </section>
@@ -271,6 +276,25 @@
       <div id="secBody"></div>
     </section>
 
+    <!-- ================= البرامج غير المرغوب فيها ================= -->
+    <section class="screen" id="pup">
+      <div class="top"><div><h1>البرامج غير المرغوب فيها</h1><div class="sub">برامج تعرض إعلانات أو تجمع بياناتك أو تُثبَّت مع برامج أخرى دون أن تنتبه</div></div>
+        <button class="btn ghost sm" id="pupRe" style="margin-right:auto"><span data-icon="refresh" data-size="sm"></span> إعادة الفحص</button></div>
+      <div id="pupBody"></div>
+    </section>
+
+    <!-- ================= حماية التنزيلات ================= -->
+    <section class="screen" id="dlguard">
+      <div class="top"><div><h1>حماية التنزيلات</h1><div class="sub">فحص كل ملف جديد في مجلد التنزيلات تلقائياً عبر Microsoft Defender فور اكتمال تنزيله</div></div></div>
+      <div id="dlBody"></div>
+    </section>
+
+    <!-- ================= وضع الألعاب ================= -->
+    <section class="screen" id="game">
+      <div class="top"><div><h1>وضع الألعاب</h1><div class="sub">تفريغ موارد الجهاز للعبة أو لبرنامج ثقيل بضغطة واحدة، وإرجاع كل شيء كما كان عند الإيقاف</div></div></div>
+      <div id="gameBody"></div>
+    </section>
+
     <!-- ================= الأداء ================= -->
     <section class="screen" id="perf">
       <div class="top"><div><h1>الأداء</h1><div class="sub">استهلاك موارد الجهاز لحظياً والبرامج الأكثر استخداماً لها</div></div>
@@ -337,5 +361,6 @@
 <script src="/ui/protect.js"></script>
 <script src="/ui/update.js"></script>
 <script src="/ui/maint.js"></script>
+<script src="/ui/extras.js"></script>
 </body>
 </html>
