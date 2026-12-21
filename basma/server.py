@@ -11,7 +11,7 @@ from collections import OrderedDict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from . import actions, compress, media, organize, space, system, updater
+from . import actions, apps, compress, traces, media, organize, space, startup, swupdate, system, updater
 from .engine import ALL_CATS, EXT_TO_CAT, Scanner, ToolsJob, norm
 from .store import Store, data_dir
 
@@ -28,6 +28,9 @@ HEALTH = system.HealthJob()
 SPACE = space.SpaceJob()
 COMP = compress.CompressJob(STORE)
 UPDATER = updater.Updater(VERSION)
+APPS = apps.AppsJob()
+STARTUP = startup.StartupJob()
+SWUP = swupdate.SwUpdateJob()
 WINDOW = {"w": None}  # بيتعبى من app.py لما تكون نافذة pywebview شغالة
 THUMBS = OrderedDict()
 
@@ -189,6 +192,17 @@ class Handler(BaseHTTPRequestHandler):
             with COMP.lock:
                 found, results = COMP.found, list(COMP.results)
             return self._json({"status": COMP.get(), "found": found, "results": results})
+        if p == "/api/apps":
+            return self._json({"status": APPS.get(), "items": APPS.get_items(), "task": APPS.task})
+        if p == "/api/appicon":
+            data = APPS.icons.get(q.get("id", [""])[0])
+            if not data:
+                return self._json({"error": "not found"}, 404)
+            return self._send(200, data, "image/png", {"Cache-Control": "max-age=86400"})
+        if p == "/api/startup":
+            return self._json({"status": STARTUP.get(), "items": STARTUP.get_items(), "admin": system.is_admin()})
+        if p == "/api/swupdates":
+            return self._json({"status": SWUP.get(), "items": SWUP.get_items(), "busy": SWUP.busy()})
         if p == "/api/update":
             return self._json(UPDATER.status())
         if p == "/api/thumb":
@@ -396,6 +410,8 @@ def r_restore(b):
                     raise
                 if aside:
                     actions.send_to_recycle_bin(aside)
+            elif h["action"] in ("regdel", "taskdel"):
+                traces.restore(h["action"], h["dest"])
             elif h["action"] == "clean":
                 raise OSError("لا يمكن استعادة الملفات المحذوفة نهائياً")
             else:
@@ -472,6 +488,50 @@ def r_elevate(b):
     import threading
     threading.Timer(1.0, lambda: os._exit(0)).start()
     return {"ok": True}
+
+
+def r_apps_uninstall(b):
+    try:
+        APPS.uninstall(str(b.get("id", "")))
+    except (ValueError, RuntimeError) as e:
+        return {"error": str(e)}, 400
+    return {"ok": True}
+
+
+def r_apps_leftovers(b):
+    ids = [x for x in b.get("ids", []) if isinstance(x, str)]
+    if not ids:
+        return {"error": "لم يتم تحديد أي عنصر"}, 400
+    batch = uuid.uuid4().hex[:10]
+    done, failed = APPS.remove_traces(ids, actions.send_to_recycle_bin,
+                                      lambda path, size, action, dest: STORE.add_history(path, size, action, dest, batch))
+    return {"done": done, "failed": failed}
+
+
+def r_startup_toggle(b):
+    try:
+        e = STARTUP.toggle(str(b.get("id", "")), bool(b.get("enabled")))
+    except (ValueError, PermissionError) as ex:
+        return {"error": str(ex)}, 400
+    except OSError:
+        return {"error": "تعذر تغيير حالة العنصر"}, 400
+    return {"ok": True, "enabled": e["enabled"]}
+
+
+def r_startup_reveal(b):
+    e = next((x for x in STARTUP.get_items() if x["id"] == b.get("id")), None)
+    if not e or e.get("missing") or not os.path.exists(e["path"]):
+        return {"error": "الملف غير موجود"}, 404
+    actions.reveal(e["path"])
+    return {"ok": True}
+
+
+def r_swup_install(b):
+    try:
+        ids = SWUP.install([x for x in b.get("ids", []) if isinstance(x, str)])
+    except ValueError as e:
+        return {"error": str(e)}, 400
+    return {"ok": True, "ids": ids}
 
 
 def r_update_install(b):
@@ -595,6 +655,16 @@ ROUTES = {
     "/api/health/install": r_drivers_install,
     "/api/devmgmt": r_devmgmt,
     "/api/elevate": r_elevate,
+    "/api/apps/scan": lambda b: (APPS.start(), {"ok": True})[-1],
+    "/api/apps/uninstall": r_apps_uninstall,
+    "/api/apps/recheck": lambda b: (APPS.recheck(), {"ok": True})[-1],
+    "/api/apps/leftovers": r_apps_leftovers,
+    "/api/apps/dismiss": lambda b: (APPS.task.update(phase="idle") if APPS.task.get("phase") != "running" else None, {"ok": True})[-1],
+    "/api/startup/scan": lambda b: (STARTUP.start(), {"ok": True})[-1],
+    "/api/startup/toggle": r_startup_toggle,
+    "/api/startup/reveal": r_startup_reveal,
+    "/api/swupdates/scan": lambda b: (SWUP.start(), {"ok": True})[-1],
+    "/api/swupdates/install": r_swup_install,
     "/api/update/check": lambda b: (UPDATER.check(), {"ok": True})[-1],
     "/api/update/download": lambda b: {"ok": UPDATER.download()},
     "/api/update/install": r_update_install,

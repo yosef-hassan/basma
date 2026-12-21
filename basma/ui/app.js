@@ -639,9 +639,9 @@ function renderHistory() {
       <div style="min-width:0"><div class="nm">تنظيف: ${esc(h.path)}</div><div class="small">حُذف نهائياً · ${fmtTime(h.ts)}</div></div>
       <b style="color:var(--green);white-space:nowrap">+${fmtSize(h.size)}</b><span></span></div>`;
     return `<div class="tr ${h.restored ? "dim" : ""}">${h.restored ? "<span></span>" : `<span class="cbx ${on ? "on" : ""}" data-hsel="${h.id}"></span>`}
-      <div class="thumb">${icon({ recycle: "trash", compress: "compress", organize: "organize" }[h.action] || "folder", "sm")}</div>
+      <div class="thumb">${icon({ recycle: "trash", compress: "compress", organize: "organize", regdel: "db", taskdel: "calendar" }[h.action] || "folder", "sm")}</div>
       <div style="min-width:0"><div class="nm ltr">${esc(baseName(h.path))}</div><div class="pth ltr" title="${esc(h.path)}">${esc(shortDir(h.path))}</div>
-        <div class="small">${{ recycle: "نُقل إلى سلة المحذوفات", move: "نُقل إلى مجلد المراجعة", compress: "ضُغط، والأصل في سلة المحذوفات", organize: "نُقل بواسطة منظم الملفات" }[h.action] || ""} · ${fmtTime(h.ts)}${h.size ? " · " + fmtSize(h.size) : ""}</div></div>
+        <div class="small">${{ recycle: "نُقل إلى سلة المحذوفات", move: "نُقل إلى مجلد المراجعة", compress: "ضُغط، والأصل في سلة المحذوفات", organize: "نُقل بواسطة منظم الملفات", regdel: "حُذف من السجل، مع نسخة احتياطية", taskdel: "حُذفت المهمة المجدولة، مع نسخة احتياطية" }[h.action] || ""} · ${fmtTime(h.ts)}${h.size ? " · " + fmtSize(h.size) : ""}</div></div>
       <span>${h.restored ? `<span class="tag">تمت الاستعادة</span>` : ""}</span>
       ${h.restored ? "<span></span>" : `<button class="btn ghost sm" data-restore="${h.id}">${icon("undo", "sm")} استعادة</button>`}</div>`;
   }).join("")).join("")}</div>`;

@@ -36,9 +36,9 @@
       <button class="nav" data-go="organize" style="--h:#ffb547"><span class="t"><span data-icon="organize"></span></span><span class="l">منظم الملفات</span></button>
 
       <div class="grp">برامج</div>
-      <button class="nav" data-go="soon" data-title="البرامج" data-ic="apps" style="--h:#34e3a1"><span class="t"><span data-icon="apps"></span></span><span class="l">البرامج</span><span class="soon">قريباً</span></button>
-      <button class="nav" data-go="soon" data-title="بدء التشغيل" data-ic="rocket" style="--h:#34e3a1"><span class="t"><span data-icon="rocket"></span></span><span class="l">بدء التشغيل</span><span class="soon">قريباً</span></button>
-      <button class="nav" data-go="soon" data-title="تحديثات البرامج" data-ic="refresh" style="--h:#34e3a1"><span class="t"><span data-icon="refresh"></span></span><span class="l">التحديثات</span><span class="soon">قريباً</span></button>
+      <button class="nav" data-go="apps" style="--h:#34e3a1"><span class="t"><span data-icon="apps"></span></span><span class="l">البرامج المثبتة</span><span class="cnt" id="cntApps" hidden></span></button>
+      <button class="nav" data-go="startup" style="--h:#34e3a1"><span class="t"><span data-icon="rocket"></span></span><span class="l">بدء التشغيل</span><span class="cnt" id="cntStart" hidden></span></button>
+      <button class="nav" data-go="swup" style="--h:#34e3a1"><span class="t"><span data-icon="refresh"></span></span><span class="l">تحديثات البرامج</span><span class="cnt" id="cntSwup" hidden></span><span class="dotbadge" id="swupDot" hidden></span></button>
 
       <div class="grp">أمان</div>
       <button class="nav" data-go="soon" data-title="فاحص الأمان" data-ic="shield" style="--h:#a78bfa"><span class="t"><span data-icon="shield"></span></span><span class="l">الأمان</span><span class="soon">قريباً</span></button>
@@ -224,6 +224,33 @@
       <div id="histBody"></div>
     </section>
 
+    <!-- ================= البرامج المثبتة ================= -->
+    <section class="screen" id="apps">
+      <div class="top"><div><h1>البرامج المثبتة</h1><div class="sub">إلغاء تثبيت البرامج عبر أداة الإزالة الخاصة بكل برنامج، ثم البحث عن المجلدات المتبقية بعدها</div></div>
+        <button class="btn ghost sm" id="appsRe" style="margin-right:auto"><span data-icon="refresh" data-size="sm"></span> تحديث القائمة</button></div>
+      <div class="glass apptools"><div class="search"><span data-icon="search" data-size="sm"></span><input id="appQ" placeholder="ابحث باسم البرنامج أو الناشر"></div>
+        <div class="seg" id="appKind"><button class="on" data-k="all">الكل</button><button data-k="win32">برامج سطح المكتب</button><button data-k="store">تطبيقات المتجر</button></div>
+        <div class="seg" id="appSort"><button class="on" data-s="name">الاسم</button><button data-s="size">الحجم</button><button data-s="date">تاريخ التثبيت</button></div></div>
+      <div id="appTask"></div>
+      <div id="appsBody"></div>
+    </section>
+
+    <!-- ================= بدء التشغيل ================= -->
+    <section class="screen" id="startup">
+      <div class="top"><div><h1>برامج بدء التشغيل</h1><div class="sub">البرامج التي تعمل تلقائياً عند تسجيل الدخول إلى ويندوز. تعطيلها يسرّع بدء التشغيل ولا يحذف البرنامج، ويمكن إعادة تفعيلها في أي وقت</div></div>
+        <button class="btn ghost sm" id="stRe" style="margin-right:auto"><span data-icon="refresh" data-size="sm"></span> تحديث القائمة</button></div>
+      <div id="stBody"></div>
+    </section>
+
+    <!-- ================= تحديثات البرامج ================= -->
+    <section class="screen" id="swup">
+      <div class="top"><div><h1>تحديثات البرامج</h1><div class="sub">إصدارات أحدث للبرامج المثبتة، تُنزَّل من مصادرها الرسمية عبر مدير الحزم winget من مايكروسوفت</div></div>
+        <div class="row" style="margin-right:auto">
+          <button class="btn ghost sm" id="swRe"><span data-icon="refresh" data-size="sm"></span> إعادة البحث</button>
+          <button class="btn" id="swAll" disabled><span data-icon="download" data-size="sm"></span> <span id="swAllLbl">تحديث المحدد</span></button></div></div>
+      <div id="swBody"></div>
+    </section>
+
     <!-- ================= الإعدادات ================= -->
     <section class="screen" id="settings">
       <div class="top"><div><h1>الإعدادات</h1><div class="sub" id="aboutLine"></div></div></div>
@@ -253,6 +280,7 @@
 <script src="/ui/app.js"></script>
 <script src="/ui/system.js"></script>
 <script src="/ui/space.js"></script>
+<script src="/ui/programs.js"></script>
 <script src="/ui/update.js"></script>
 </body>
 </html>

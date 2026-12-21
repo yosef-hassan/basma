@@ -14,6 +14,8 @@ def main():
     server.TEMP.start()
     server.SYSF.start()
     server.HEALTH.start()
+    server.STARTUP.start()
+    server.SWUP.start()
     if server.STORE.settings().get("auto_update", True):
         threading.Timer(4.0, server.UPDATER.check).start()
     use_browser = "--browser" in sys.argv
