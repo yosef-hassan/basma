@@ -65,7 +65,7 @@ async function updDo(act) {
     if (act === "check") await api("/api/update/check", {});
     if (act === "download") await api("/api/update/download", {});
     if (act === "install") {
-      const ok = await confirmBox("تثبيت التحديث؟", "<p>سيتم إغلاق بصمة وتثبيت الإصدار الجديد، ثم إعادة تشغيله تلقائياً. لن تتأثر بياناتك أو سجل العمليات.</p>", "تثبيت");
+      const ok = await confirmBox("تثبيت التحديث؟", "<p>سيطلب ويندوز الموافقة على صلاحيات المسؤول، ثم يتم إغلاق بصمة وتثبيت الإصدار الجديد وإعادة تشغيله تلقائياً. لن تتأثر بياناتك أو سجل العمليات.</p>", "تثبيت");
       if (!ok) return;
       await api("/api/update/install", {});
       toast("جارٍ تثبيت التحديث...");

@@ -16,7 +16,7 @@ from .engine import ALL_CATS, EXT_TO_CAT, Scanner, ToolsJob, norm
 from .store import Store, data_dir
 
 APP_NAME = "بصمة"
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 UI_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui")
 
 STORE = Store()
@@ -638,7 +638,11 @@ def r_schedule_run(b):
 
 def r_update_install(b):
     STORE.flush()
-    if not UPDATER.install(lambda: os._exit(0)):
+    try:
+        ok = UPDATER.install(lambda: os._exit(0))
+    except (PermissionError, OSError) as e:
+        return {"error": str(e)}, 400
+    if not ok:
         return {"error": "التحديث غير جاهز للتثبيت"}, 400
     return {"ok": True}
 

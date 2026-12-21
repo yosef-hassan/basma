@@ -156,14 +156,49 @@ class Updater:
             self._set(phase="error", error=msg)
 
     def install(self, on_exit):
-        """بيشغل ملف التثبيت بصمت وبيسكّر البرنامج عشان تنستبدل ملفاته."""
+        """بيشغل ملف التثبيت بصلاحيات المسؤول، وبيسكّر البرنامج بس بعد ما يبلش التثبيت فعلاً.
+        طلب الصلاحيات بيطلع والبرنامج لسا مفتوح، فإذا انلغى بنرجع خطأ والبرنامج بيضل شغال."""
         if self.st.get("phase") != "ready" or not self.file or not os.path.isfile(self.file):
             return False
-        self._set(phase="installing")
-        flags = 0x00000008 | 0x00000200 if os.name == "nt" else 0  # DETACHED | NEW_PROCESS_GROUP
-        args = [self.file, "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS"]
+        log = os.path.join(os.path.dirname(self.file), "install.log")
+        args = ["/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", f'/LOG="{log}"']
         if getattr(sys, "frozen", False):
             args.append("/RELAUNCH=1")
-        subprocess.Popen(args, creationflags=flags, close_fds=True)
+        self._set(phase="installing")
+        try:
+            _run_elevated(self.file, " ".join(args))
+        except Exception:
+            self._set(phase="ready")
+            raise
         threading.Timer(1.0, on_exit).start()
         return True
+
+
+def _run_elevated(exe, params):
+    """تشغيل ملف بطلب صلاحيات المسؤول (runas) بدون انتظار."""
+    import ctypes
+    from ctypes import wintypes
+
+    class SEI(ctypes.Structure):
+        _fields_ = [("cbSize", wintypes.DWORD), ("fMask", ctypes.c_ulong), ("hwnd", wintypes.HWND),
+                    ("lpVerb", wintypes.LPCWSTR), ("lpFile", wintypes.LPCWSTR), ("lpParameters", wintypes.LPCWSTR),
+                    ("lpDirectory", wintypes.LPCWSTR), ("nShow", ctypes.c_int), ("hInstApp", wintypes.HINSTANCE),
+                    ("lpIDList", ctypes.c_void_p), ("lpClass", wintypes.LPCWSTR), ("hkeyClass", wintypes.HKEY),
+                    ("dwHotKey", wintypes.DWORD), ("hIcon", wintypes.HANDLE), ("hProcess", wintypes.HANDLE)]
+
+    info = SEI()
+    info.cbSize = ctypes.sizeof(info)
+    info.fMask = 0x00000040  # SEE_MASK_NOCLOSEPROCESS
+    info.hwnd = ctypes.windll.user32.GetForegroundWindow()
+    info.lpVerb = "runas"
+    info.lpFile = exe
+    info.lpParameters = params
+    info.lpDirectory = os.path.dirname(exe)
+    info.nShow = 1
+    if not ctypes.windll.shell32.ShellExecuteExW(ctypes.byref(info)):
+        err = ctypes.GetLastError()
+        if err == 1223:
+            raise PermissionError("تم إلغاء طلب صلاحيات المسؤول، ولم يتم تثبيت التحديث")
+        raise OSError(f"تعذر تشغيل ملف التثبيت (رمز {err})")
+    if info.hProcess:
+        ctypes.windll.kernel32.CloseHandle(info.hProcess)

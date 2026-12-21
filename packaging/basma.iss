@@ -2,7 +2,7 @@
 ; البناء: python packaging/build.py  (بيمرر AppVersion)
 
 #ifndef AppVersion
-  #define AppVersion "1.0.1"
+  #define AppVersion "1.0.2"
 #endif
 #define AppName "بصمة"
 #define AppExe "Basma.exe"
@@ -110,7 +110,7 @@ procedure CloseBasma;
 var
   Rc: Integer;
 begin
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM Basma.exe', '', SW_HIDE, ewWaitUntilTerminated, Rc);
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM Basma.exe', '', SW_HIDE, ewWaitUntilTerminated, Rc);
   Sleep(1000);
 end;
 
