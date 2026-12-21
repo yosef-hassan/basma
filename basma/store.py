@@ -27,6 +27,7 @@ DEFAULT_SETTINGS = {
     "auto_restore": True,  # نقطة استعادة قبل الإجراءات الكبيرة
     "temp_alert": True,  # تنبيه عند ارتفاع الحرارة
     "run_background": False,  # البقاء بجنب الساعة عند إغلاق النافذة والتشغيل مع ويندوز
+    "shell_menu": True,  # قائمة «بصمة» بالزر اليمين
     "weekly_report": True, "report_day": 4, "report_hour": 12,  # الجمعة 12:00 (weekday ببايثون)
     "notify_alerts": True,  # إشعارات فورية للمشكلات المهمة
     "dl_guard": True, "dl_archives": True, "dl_all": False, "dl_folders": [],  # حماية التنزيلات

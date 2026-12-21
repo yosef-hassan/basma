@@ -22,9 +22,20 @@ def main():
     if "--clean" in sys.argv:
         return clean_only()
     background = "--background" in sys.argv  # من بدء تشغيل ويندوز: بدون نافذة
-    from . import tray as traymod
+    from . import shellmenu, tray as traymod
+    if "--unregister" in sys.argv:  # من أداة إلغاء التثبيت
+        shellmenu.undo_classic()
+        return shellmenu.remove()
+    if "--do" in sys.argv and not shellmenu.parse(sys.argv):
+        return
+    task = shellmenu.parse(sys.argv)  # طلب من قائمة الزر اليمين
+    turn = shellmenu.LaunchLock() if task else None
     other = traymod.other_instance()
     if other:
+        if task:
+            shellmenu.send(other, *task)
+            turn.release()
+            return
         # بصمة شغال من قبل (غالباً جنب الساعة): بنظهر نافذته بدل ما نفتح نسخة تانية
         if not background:
             traymod.show_other(other)
@@ -34,6 +45,9 @@ def main():
     port = httpd.server_address[1]
     url = f"http://127.0.0.1:{port}/"
     traymod.write_lock(port)
+    if task:
+        server.shell_open({"verb": task[0], "path": task[1]})
+    threading.Thread(target=shellmenu.sync, args=(server.STORE.settings().get("shell_menu", True),), daemon=True).start()
     # إذا بصمة مضاف لبدء التشغيل (من خيار التثبيت مثلاً) بنعتبر التشغيل بالخلفية مفعّل
     # (بس إذا القيمة بتشغّل نفس هالنسخة، ما منلمس قيمة نسخة تانية)
     if traymod.autostart_is_me():
@@ -102,6 +116,8 @@ def main():
         if "--no-open" not in sys.argv and not background:
             threading.Timer(0.6, lambda: webbrowser.open(url)).start()
         try:
+            if turn:
+                threading.Timer(1.0, turn.release).start()
             httpd.serve_forever()
         except KeyboardInterrupt:
             pass
@@ -110,6 +126,8 @@ def main():
         return
 
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    if turn:
+        turn.release()
     window = webview.create_window(
         "بصمة", url, width=1320, height=860, min_size=(980, 660), background_color="#07080f",
         resizable=True, maximized=not background, hidden=background)
@@ -141,6 +159,23 @@ def main():
         except Exception:
             os._exit(0)
 
+    def on_drop(e):
+        files = (e.get("dataTransfer") or {}).get("files") or []
+        paths = [f["pywebviewFullPath"] for f in files if f.get("pywebviewFullPath")]
+        if paths:
+            try:
+                server.SHRED.add(paths)
+            except RuntimeError:
+                pass
+        window.evaluate_js("loadShred()")
+
+    def on_loaded():
+        # إفلات الملفات بيشتغل بس على مربع الحذف النهائي
+        box = window.dom.get_element("#shDrop")
+        if box:
+            box.events.drop += on_drop
+
+    window.events.loaded += on_loaded
     window.events.closing += on_closing
     tray = traymod.Tray(show, game_toggle, server.GAME.active, quit_all)
     if tray.start():

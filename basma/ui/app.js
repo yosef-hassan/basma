@@ -7,6 +7,7 @@ const num = (n) => Number(n || 0).toLocaleString("en");
 
 const ICONS = {
   gamepad: '<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 10.5v4M5 12.5h4"/><path d="M15.5 11.5h.01M18 14h.01"/>',
+  shred: '<path d="M6 11V5a2 2 0 0 1 2-2h6l4 4v4"/><path d="M3 11h18"/><path d="M7 15v5M12 15v6M17 15v5"/>',
   ban: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
   dlshield: '<path d="M12 3l8 3v6c0 5-3.5 8.5-8 9.5C7.5 20.5 4 17 4 12V6z"/><path d="M12 8v7M9 12.5l3 3 3-3"/>',
@@ -645,6 +646,9 @@ function renderHistory() {
     if (h.action === "clean") return `<div class="tr"><span></span><div class="thumb">${icon("sparkles", "sm")}</div>
       <div style="min-width:0"><div class="nm">تنظيف: ${esc(h.path)}</div><div class="small">حُذف نهائياً · ${fmtTime(h.ts)}</div></div>
       <b style="color:var(--green);white-space:nowrap">+${fmtSize(h.size)}</b><span></span></div>`;
+    if (h.action === "shred") return `<div class="tr"><span></span><div class="thumb">${icon("shred", "sm")}</div>
+      <div style="min-width:0"><div class="nm">حذف نهائي: ${shFiles(parseInt(h.path) || 0)}</div><div class="small">لا تُحفظ أسماء الملفات ولا يمكن استعادتها · ${fmtTime(h.ts)}</div></div>
+      <b style="white-space:nowrap">${fmtSize(h.size)}</b><span></span></div>`;
     return `<div class="tr ${h.restored ? "dim" : ""}">${h.restored ? "<span></span>" : `<span class="cbx ${on ? "on" : ""}" data-hsel="${h.id}"></span>`}
       <div class="thumb">${icon({ recycle: "trash", compress: "compress", organize: "organize", regdel: "db", taskdel: "calendar" }[h.action] || "folder", "sm")}</div>
       <div style="min-width:0"><div class="nm ltr">${esc(baseName(h.path))}</div><div class="pth ltr" title="${esc(h.path)}">${esc(shortDir(h.path))}</div>
@@ -721,5 +725,6 @@ async function init() {
   if (["scanning", "quick", "full", "meta"].includes(st.phase)) pollScan();
   else if (st.phase === "done") await loadResults();
   go("dash");
+  shellTake();
 }
 init().catch((e) => toast("تعذّر الاتصال بالمحرك: " + e.message, "x"));

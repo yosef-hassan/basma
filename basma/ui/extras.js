@@ -18,6 +18,7 @@ const BG = { data: null };
 async function loadBg() {
   try { BG.data = await api("/api/bg"); } catch { return; }
   const dot = $("#gameDot"); if (dot) dot.hidden = !BG.data.game;
+  if (BG.data.intent) shellTake();
 }
 setInterval(loadBg, 15000); setTimeout(loadBg, 1500);
 
@@ -244,10 +245,31 @@ window.renderExtraSettings = async function () {
       <button class="btn ghost sm" id="repTest">معاينة</button>` : ""}
       <span class="switch ${s.weekly_report ? "on" : ""}" data-sw="weekly_report"></span></div>
     <div class="setrow"><div class="grow"><b>إشعارات فورية للمشكلات المهمة</b><span class="small">تهديد جديد، أو قرص قد يتعطل، أو جهاز توقف عن العمل</span></div>
-      <span class="switch ${s.notify_alerts ? "on" : ""}" data-sw="notify_alerts"></span></div>`;
+      <span class="switch ${s.notify_alerts ? "on" : ""}" data-sw="notify_alerts"></span></div>
+    <div class="setgrp">${icon("apps", "sm")} قائمة الزر الأيمن في ويندوز</div>
+    <div class="setrow"><div class="grow"><b>إظهار قائمة «بصمة» عند النقر بالزر الأيمن</b><span class="small">فحص التهديدات وتحليل المساحة والبحث عن المكررات وتنظيم الملفات والضغط والحذف النهائي. تظهر في ويندوز 11 ضمن «إظهار مزيد من الخيارات»${b.shell_can === false ? " · يتوفر في النسخة المثبتة فقط" : ""}</span></div>
+      <span class="switch ${s.shell_menu && b.shell_can !== false ? "on" : ""} ${b.shell_can === false ? "dis" : ""}" id="shellSw"></span></div>
+    ${b.win11 ? `<div class="setrow"><div class="grow"><b>فتح القائمة الكاملة مباشرة</b><span class="small">تظهر قائمة «بصمة» من أول نقرة دون «إظهار مزيد من الخيارات». تحل القائمة الكاملة محل قائمة ويندوز 11 المختصرة لجميع الملفات، ويمكنك التراجع في أي وقت</span></div>
+      <span class="switch ${b.classic ? "on" : ""}" id="classicSw"></span></div>` : ""}`;
 };
 $("#setBody").addEventListener("click", async (e) => {
-  const t = e.target.closest("#bgAuto,#repTest"); if (!t) return;
+  const t = e.target.closest("#bgAuto,#repTest,#shellSw,#classicSw"); if (!t) return;
+  if (t.id === "classicSw") {
+    const on = !BG.data.classic;
+    try { BG.data.classic = (await api("/api/shell/classic", { on })).classic; } catch (er) { return toast(er.message, "x"); }
+    renderSettings();
+    if (await confirmBox("إعادة تشغيل مستكشف الملفات؟", `<p>يظهر التغيير بعد إعادة تشغيل مستكشف الملفات.</p><p class="small">ستُغلق نوافذ المجلدات المفتوحة ويختفي شريط المهام لبضع ثوانٍ، ولن تتأثر البرامج الأخرى. إذا كان نقل ملفات قيد التنفيذ، فانتظر حتى يكتمل. يمكنك التأجيل، وسيظهر التغيير عند تسجيل الدخول القادم.</p>`, "إعادة التشغيل الآن")) {
+      await api("/api/shell/restart", {}); toast("جارٍ إعادة تشغيل مستكشف الملفات");
+    }
+    return;
+  }
+  if (t.id === "shellSw") {
+    if (t.classList.contains("dis")) return toast("يتوفر هذا الخيار في النسخة المثبتة من بصمة فقط", "x");
+    const on = !S.settings.shell_menu;
+    try { await api("/api/shell/set", { on }); S.settings.shell_menu = on; toast(on ? "أُضيفت قائمة بصمة إلى الزر الأيمن" : "أُزيلت قائمة بصمة من الزر الأيمن"); }
+    catch (er) { toast(er.message, "x"); }
+    return renderSettings();
+  }
   if (t.id === "bgAuto") {
     if (t.classList.contains("dis")) return toast("يتوفر هذا الخيار في النسخة المثبتة من بصمة فقط", "x");
     const on = !S.settings.run_background;
@@ -263,3 +285,141 @@ $("#setBody").addEventListener("change", (e) => {
   if (e.target.id === "repDay") saveSettings({ report_day: +e.target.value });
   if (e.target.id === "repHour") saveSettings({ report_hour: +e.target.value });
 });
+
+/* ================================================================ الحذف النهائي */
+const SH_ = { data: null, timer: null, traces: true, trim: true };
+const shFiles = (n) => n === 1 ? "ملف واحد" : n === 2 ? "ملفان" : n >= 3 && n <= 10 ? `${num(n)} ملفات` : `${num(n)} ملفاً`;
+const SH_KIND = {
+  HDD: ["good", "محو قوي", "HDD"], SSD: ["warn", "محو جيد، غير مضمون", "SSD"],
+  USB: ["warn", "محو جيد، غير مضمون", "ذاكرة خارجية"], "": ["warn", "محو جيد، غير مضمون", "نوع غير معروف"],
+};
+async function loadShred() {
+  clearTimeout(SH_.timer);
+  try { SH_.data = await api("/api/shred"); } catch { return; }
+  renderShred();
+  const busy = SH_.data.phase !== "idle" && SH_.data.phase !== "done";
+  $("#shredDot").hidden = !["running", "trim"].includes(SH_.data.phase);
+  if (busy) SH_.timer = setTimeout(loadShred, 500);
+}
+function renderShred() {
+  const d = SH_.data; if (!d) return;
+  const busy = d.phase === "running" || d.phase === "trim", p = d.prog;
+  $("#shDrop").hidden = busy;
+  // ويندوز بيمنع السحب من مستكشف الملفات لبرنامج شغال كمسؤول
+  $("#shDropTitle").textContent = d.admin || !S.info.features.window ? "اختر الملفات أو المجلدات التي تريد حذفها نهائياً" : "اسحب الملفات أو المجلدات إلى هنا";
+  if (busy) {
+    const v = p.size ? Math.min(100, p.bytes / p.size * 100) : p.count ? p.done / p.count * 100 : 0;
+    $("#shBody").innerHTML = `<div class="glass shrun"><b>${d.phase === "trim" ? "جارٍ تنفيذ TRIM على قرص SSD..." : "جارٍ محو الملفات..."}</b>
+      <span class="small">${d.phase === "trim" ? (d.admin ? "قد يستغرق ذلك دقيقة" : "وافق على طلب صلاحيات المسؤول من ويندوز للمتابعة") : `${num(p.done)} من ${num(p.count)} · ${fmtSize(p.bytes)} من ${fmtSize(p.size)}`}</span>
+      <div class="shbar"><i style="width:${d.phase === "trim" ? 100 : v.toFixed(1)}%"></i></div>
+      ${d.phase === "running" ? `<button class="btn ghost sm" id="shStop">إيقاف بعد الملف الحالي</button>` : ""}</div>`;
+    return;
+  }
+  const rej = d.rejected.length ? `<div class="note warn">${icon("alert")}<div class="grow">${d.rejected.map((r) => `<div><b>${esc(r.name)}</b>: ${esc(r.why)}</div>`).join("")}</div></div>` : "";
+  let html = d.result ? shResult(d.result) : "";
+  if (d.items.length) {
+    const ssd = d.items.some((x) => x.kind === "SSD");
+    html += `<div class="glass alist">${d.items.map((x) => {
+      const [c, t, k] = SH_KIND[x.kind] || SH_KIND[""];
+      return `<div class="arow extrow"><span class="t" style="--h:#a78bfa">${icon(x.dir ? "folder" : "bigfile", "sm")}</span>
+        <div class="grow minw"><b class="ell" title="${esc(x.path)}">${esc(x.name)}</b><span class="small ell">القرص <bdi>${esc(x.drive[0])}</bdi> · <bdi>${k}</bdi>${x.dir ? ` · ${shFiles(x.count)}` : ""} · ${fmtSize(x.size)}${x.link ? " · رابط، يُحذف الرابط فقط" : ""}${x.hidden ? ` · تعذّرت قراءة ${num(x.hidden)} من عناصره` : ""}</span></div>
+        <span class="tag ${c}">${t}</span><button class="btn ghost sm ic" data-shrm="${esc(x.id)}" title="إزالة من القائمة">${icon("x", "sm")}</button></div>`;
+    }).join("")}</div>
+    ${d.unlocked.length ? `<div class="note" style="margin-top:12px">${icon("lock")}<div class="grow">القرص ${d.unlocked.map((x) => esc(x[0])).join(" و")} غير مشفّر. تشفير BitLocker هو الحماية الأقوى للملفات المحذوفة من أقراص SSD.</div></div>` : ""}
+    <div class="glass shopts">
+      <label class="chk"><input type="checkbox" id="shTraces" ${SH_.traces ? "checked" : ""}> إزالة اختصارات هذه الملفات من «الملفات الأخيرة»</label>
+      ${ssd ? `<label class="chk"><input type="checkbox" id="shTrim" ${SH_.trim ? "checked" : ""}> تنفيذ TRIM على قرص SSD بعد الحذف${d.admin ? "" : " (يطلب صلاحيات المسؤول)"}</label>` : ""}
+      <div class="row"><b class="grow">${d.phase === "scanning" ? `<span class="spin xs"></span> جارٍ حساب الملفات...` : `${shFiles(d.count)} · ${fmtSize(d.size)}`}</b>
+        <button class="btn ghost sm" id="shClear">إفراغ القائمة</button>
+        <button class="btn danger" id="shGo" ${d.phase === "scanning" ? "disabled" : ""}>${icon("shred", "sm")} حذف نهائي</button></div></div>`;
+  } else if (d.phase === "scanning") html += loadingBox("جارٍ حساب الملفات...");
+  $("#shBody").innerHTML = rej + html;
+}
+function shResult(r) {
+  const trim = { ok: " ونُفّذ TRIM", denied: ". لم يُنفّذ TRIM لأن طلب الصلاحيات رُفض", failed: ". تعذّر تنفيذ TRIM", off: "", none: "" }[r.trim] || "";
+  return `<div class="glass alist" style="margin-bottom:16px">
+    <div class="arow"><span class="t" style="--h:${r.count && !r.failed_n && !r.cancelled ? "#34e3a1" : "#ffb547"}">${icon(r.count && !r.failed_n && !r.cancelled ? "check" : "alert", "sm")}</span>
+      <div class="grow minw"><b>${r.count ? `حُذف ${shFiles(r.count)} نهائياً` : "لم يُحذف أي ملف"}</b><span class="small">${fmtSize(r.bytes)}${r.traces > 0 ? ` · أُزيل ${num(r.traces)} من «الملفات الأخيرة»` : r.traces < 0 ? " · تعذّر تنظيف «الملفات الأخيرة»" : ""}${r.cancelled ? " · أُوقف قبل اكتماله، والملفات المتبقية لم تتغير" : ""}</span></div></div>
+    ${r.drives.map((x) => {
+      const full = x.count - x.weak;
+      return `<div class="arow"><span class="tag ${x.kind === "HDD" && !x.weak ? "good" : "warn"}">القرص ${esc(x.drive[0])}</span><div class="grow small">${full ? (x.kind === "HDD"
+        ? "كُتب فوق المحتوى بالكامل، ولا تستطيع برامج الاستعادة قراءته."
+        : `كُتب فوق المحتوى${x.kind === "SSD" ? trim : ""}. الاستعادة مستبعدة، لكنها غير مستحيلة على هذا النوع من الأقراص.`) : ""}
+        ${x.weak ? ` ${shFiles(x.weak)} دون ضمان محو المحتوى، لأن الملف مضغوط أو سحابي أو له نسخة مرتبطة في موقع آخر.` : ""}</div></div>`;
+    }).join("")}
+    ${r.failed_n ? `<div class="arow"><span class="tag bad">تعذّر ${num(r.failed_n)}</span><div class="grow small">${r.failed.slice(0, 8).map((f) => `<div>${esc(f.name)}: ${esc(f.why)}</div>`).join("")}</div></div>` : ""}</div>`;
+}
+async function shAsk() {
+  const d = SH_.data, notes = new Set(d.items.flatMap((x) => x.notes));
+  const where = [notes.has("onedrive") && "سلة محذوفات OneDrive على الإنترنت", notes.has("restore") && "نقاط استعادة ويندوز", notes.has("history") && "محفوظات الملفات"].filter(Boolean);
+  const ask = confirmBox(`حذف ${shFiles(d.count)} نهائياً؟`, `<p>لا يمكن التراجع عن هذا الإجراء، ولن تجد الملفات في سلة المحذوفات.</p>
+    <div class="glass" style="max-height:120px;overflow:auto;padding:8px 12px;margin:10px 0">${d.items.map((x) => `<div class="small ell">${esc(x.name)}</div>`).join("")}</div>
+    ${where.length ? `<div class="note warn" style="margin-bottom:12px">${icon("alert")}<div class="grow">قد تبقى نسخ من هذه الملفات في ${where.join(" أو ")}. لن يحذفها بصمة.</div></div>` : ""}
+    <label class="small" for="shWord">اكتب «حذف» للمتابعة</label><input class="input" id="shWord" autocomplete="off" style="width:100%;margin-top:6px"><div class="small" id="shErr" role="alert" style="color:var(--red);min-height:20px;margin-top:4px"></div>`, "حذف نهائي", true);
+  const ok = $("#mOk"), pass = ok.onclick, w = $("#shWord");
+  let word = "";
+  ok.onclick = () => { word = w.value.trim(); if (word !== "حذف") { $("#shErr").textContent = "اكتب كلمة «حذف» أولاً"; return w.focus(); } pass(); };
+  w.oninput = () => { $("#shErr").textContent = ""; };
+  w.focus();
+  if (!(await ask)) return;
+  try { await api("/api/shred/run", { rev: d.rev, word, traces: SH_.traces, trim: SH_.trim }); } catch (e) { toast(e.message, "x"); }
+  loadShred();
+}
+const shAdd = (paths) => api("/api/shred/add", { paths }).then(loadShred).catch((e) => toast(e.message, "x"));
+$("#shFolder").addEventListener("click", () => addFolder((p) => shAdd([p])));
+$("#shFiles").addEventListener("click", async () => {
+  if (S.info.features.window) return api("/api/shred/pick", {}).then(loadShred).catch((e) => toast(e.message, "x"));
+  if (!(await confirmBox("إضافة ملف", `<p>أدخل مسار الملف:</p><input class="input ltr" id="manualPath" style="width:100%">`, "إضافة"))) return;
+  const p = $("#manualPath").value.trim(); if (p) shAdd([p]);
+});
+$("#shBody").addEventListener("click", async (e) => {
+  const rm = e.target.closest("[data-shrm]");
+  if (rm) return api("/api/shred/remove", { id: rm.dataset.shrm }).then(loadShred);
+  if (e.target.closest("#shClear")) return api("/api/shred/remove", {}).then(loadShred);
+  if (e.target.closest("#shStop")) return api("/api/shred/cancel", {});
+  if (e.target.closest("#shGo")) return shAsk();
+});
+$("#shBody").addEventListener("change", (e) => {
+  if (e.target.id === "shTraces") SH_.traces = e.target.checked;
+  if (e.target.id === "shTrim") SH_.trim = e.target.checked;
+});
+// إفلات ملف برا المربع ما لازم يفتحه مكان واجهة بصمة
+["dragover", "drop"].forEach((n) => window.addEventListener(n, (e) => { e.preventDefault(); $("#shDrop").classList.toggle("over", n === "dragover" && !!e.target.closest?.("#shDrop")); }));
+SCREEN_HOOKS.shred = loadShred;
+
+/* ================================================================ طلبات الزر الأيمن */
+async function shellTake() {
+  if (!S.info || !S.settings) return;  // الواجهة لسا عم تجهز، و init بتناديها لما تخلص
+  let list; try { list = (await api("/api/shell/take", {})).list; } catch { return; }
+  if (!list.length) return;
+  const verb = list[list.length - 1].verb, same = list.filter((x) => x.verb === verb), x = same[same.length - 1];
+  try {
+    if (verb === "shred") return go("shred");
+    if (verb === "scan") { go("security"); await api("/api/security/run", { kind: "custom", path: x.path }); return loadSecurity(); }
+    if (verb === "space") {
+      await api("/api/space/scan", { path: x.path });
+      spPath = null; spSel.clear(); go("space");
+      const sel = $("#spaceRoot");
+      if (![...sel.options].some((o) => o.value === x.path)) sel.insertAdjacentHTML("afterbegin", `<option value="${esc(x.path)}">${esc(baseName(x.path) || x.path)}</option>`);
+      sel.value = x.path; return;
+    }
+    if (verb === "dups") {
+      await api("/api/scan", { ...S.settings, roots: [x.path], once: true });
+      S.sel.clear(); S.cur = null; go("scan"); return pollScan();
+    }
+    if (verb === "organize") { og.folder = x.path; og.plan = null; return go("organize"); }
+    if (verb === "compress") {
+      const files = same.filter((i) => !i.dir).map((i) => i.path), folders = same.filter((i) => i.dir).map((i) => i.path);
+      // الملفات المحددة مع بعض بتوصل وحدة ورا التانية، فبنجمعها
+      SHELL_CP.files = Date.now() - SHELL_CP.ts < 8000 ? [...new Set([...SHELL_CP.files, ...files])] : files;
+      SHELL_CP.folders = Date.now() - SHELL_CP.ts < 8000 ? [...new Set([...SHELL_CP.folders, ...folders])] : folders;
+      SHELL_CP.ts = Date.now();
+      if (S.screen !== "compress") go("compress");
+      clearTimeout(SHELL_CP.t);
+      SHELL_CP.t = setTimeout(async () => {
+        try { await api("/api/compress/find", { ...cpOpt, folders: SHELL_CP.folders, files: SHELL_CP.files, kinds: ["image", "video"] }); cpSel.clear(); loadComp(); } catch (er) { toast(er.message, "x"); }
+      }, 1500);
+    }
+  } catch (e) { toast(e.message, "x"); }
+}
+const SHELL_CP = { ts: 0, files: [], folders: [], t: null };

@@ -2,7 +2,7 @@
 ; البناء: python packaging/build.py  (بيمرر AppVersion)
 
 #ifndef AppVersion
-  #define AppVersion "1.1.1"
+  #define AppVersion "1.2.1"
 #endif
 #define AppName "بصمة"
 #define AppExe "Basma.exe"
@@ -89,6 +89,7 @@ Filename: "{app}\{#AppExe}"; Description: "{cm:RunNow}"; Flags: nowait postinsta
 Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: IsRelaunch
 
 [UninstallRun]
+Filename: "{app}\{#AppExe}"; Parameters: "--unregister"; Flags: runhidden; RunOnceId: "DelShell"
 Filename: "schtasks.exe"; Parameters: "/Delete /TN ""Basma Scheduled Clean"" /F"; Flags: runhidden; RunOnceId: "DelTask"
 Filename: "reg.exe"; Parameters: "delete ""HKCU\Software\Microsoft\Windows\CurrentVersion\Run"" /v Basma /f"; Flags: runhidden; RunOnceId: "DelRun"
 

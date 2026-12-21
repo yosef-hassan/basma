@@ -148,6 +148,11 @@ class CompressJob(Job):
         min_vid = int(opts.get("min_video", 50 * 1024 * 1024))
         out = []
         seen = 0
+        for f in opts.get("files") or []:  # ملفات محددة من الزر اليمين، بدون حد أدنى للحجم
+            k = kind_of(f)
+            if k and os.path.isfile(f):
+                st = os.stat(f)
+                out.append({"path": f, "size": st.st_size, "mtime": st.st_mtime, "kind": k})
         stack = list(opts["folders"])
         while stack:
             self.check()

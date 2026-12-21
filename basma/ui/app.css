@@ -528,3 +528,10 @@ select.sel { padding:6px 10px; font-size:12.5px; color:var(--text) }
 [data-theme="light"] .brand span { color:var(--mut) }
 .btn.ghost.dangtxt { color:var(--red) } .btn.ghost.dangtxt:hover { background:color-mix(in srgb,var(--red) 12%,transparent) }
 @media (max-width:1000px) { .extrow { flex-wrap:wrap } .extrow .grow { flex:1 1 calc(100% - 60px) } .extrow .tag { margin-inline-end:auto } }
+/* الحذف النهائي */
+.shdrop { border:1.5px dashed var(--line2); border-radius:18px; padding:26px 20px; text-align:center; margin-bottom:16px; transition:.15s }
+.shdrop.over { border-color:var(--red); background:color-mix(in srgb,var(--red) 7%,transparent) }
+.shopts { padding:14px 18px; margin-top:12px; display:flex; flex-direction:column; gap:10px }
+.shrun { padding:26px; display:flex; flex-direction:column; gap:12px; align-items:center; text-align:center }
+.shbar { width:100%; height:8px; border-radius:8px; background:var(--line2); overflow:hidden }
+.shbar i { display:block; height:100%; background:var(--grad); transition:width .4s }

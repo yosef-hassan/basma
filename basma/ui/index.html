@@ -47,6 +47,7 @@
       <div class="grp">أمان</div>
       <button class="nav" data-go="security" style="--h:#a78bfa"><span class="t"><span data-icon="shield"></span></span><span class="l">الأمان</span><span class="cnt bad" id="cntSec" hidden></span><span class="dotbadge" id="secDot" hidden></span></button>
       <button class="nav" data-go="dlguard" style="--h:#a78bfa"><span class="t"><span data-icon="dlshield"></span></span><span class="l">حماية التنزيلات</span></button>
+      <button class="nav" data-go="shred" style="--h:#a78bfa"><span class="t"><span data-icon="shred"></span></span><span class="l">الحذف النهائي</span><span class="dotbadge busy" id="shredDot" hidden></span></button>
     </div>
     <div class="navs bottom">
       <button class="nav" data-go="game" style="--h:#8a8fb0"><span class="t"><span data-icon="gamepad"></span></span><span class="l">وضع الألعاب</span><span class="dotbadge on" id="gameDot" hidden></span></button>
@@ -287,6 +288,19 @@
     <section class="screen" id="dlguard">
       <div class="top"><div><h1>حماية التنزيلات</h1><div class="sub">فحص كل ملف جديد في مجلد التنزيلات تلقائياً عبر Microsoft Defender فور اكتمال تنزيله</div></div></div>
       <div id="dlBody"></div>
+    </section>
+
+    <!-- ================= الحذف النهائي ================= -->
+    <section class="screen" id="shred">
+      <div class="top"><div><h1>الحذف النهائي</h1><div class="sub">محو محتوى الملفات قبل حذفها، دون المرور بسلة المحذوفات. لا يمكن التراجع عنه</div></div></div>
+      <div class="shdrop" id="shDrop">
+        <span class="t big" style="--h:#ff5d73"><span data-icon="shred"></span></span>
+        <b id="shDropTitle">اسحب الملفات أو المجلدات إلى هنا</b>
+        <div class="row" style="justify-content:center;margin-top:12px">
+          <button class="btn ghost sm" id="shFiles"><span data-icon="plus" data-size="sm"></span> اختيار ملفات</button>
+          <button class="btn ghost sm" id="shFolder"><span data-icon="folder" data-size="sm"></span> اختيار مجلد</button></div>
+      </div>
+      <div id="shBody"></div>
     </section>
 
     <!-- ================= وضع الألعاب ================= -->

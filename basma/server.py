@@ -11,7 +11,7 @@ from collections import OrderedDict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from . import game, guard, maint, perf, pup, tray as traymod, weekly
+from . import game, guard, maint, perf, pup, shellmenu, shred, tray as traymod, weekly
 import threading
 from .elevate import run_admin_ps
 from . import actions, apps, compress, privacy, schedule, security, traces, media, organize, space, startup, swupdate, system, updater
@@ -19,7 +19,7 @@ from .engine import ALL_CATS, EXT_TO_CAT, Scanner, ToolsJob, norm
 from .store import Store, data_dir
 
 APP_NAME = "بصمة"
-VERSION = "1.1.1"
+VERSION = "1.2.1"
 UI_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui")
 
 STORE = Store()
@@ -47,6 +47,7 @@ def _rp_before_uninstall(name):
     return r.get("rp")
 
 APPS = apps.AppsJob()
+SHRED = shred.Shredder(STORE)
 APPS.before_hook = _rp_before_uninstall
 STARTUP = startup.StartupJob()
 SWUP = swupdate.SwUpdateJob()
@@ -295,13 +296,16 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(GUARD.state())
         if p == "/api/game":
             return self._json(GAME.state())
+        if p == "/api/shred":
+            return self._json(SHRED.state())
         if p == "/api/pup":
             return self._json(r_pup())
         if p == "/api/weekly":
             return self._json({**WEEKLY.summary(), "cfg": WEEKLY.cfg()})
         if p == "/api/bg":
             return self._json({"autostart": traymod.get_autostart(), "can": traymod.autostart_cmd() is not None,
-                               "tray": WINDOW.get("tray") is not None})
+                               "tray": WINDOW.get("tray") is not None, "game": GAME.active(),
+                               "shell_can": shellmenu.installed(), "win11": shellmenu.is_win11(), "classic": shellmenu.classic_on(), "intent": bool(INTENT["list"])})
         if p == "/api/repair":
             return self._json(REPAIR.state())
         if p == "/api/security":
@@ -431,7 +435,8 @@ def r_scan(b):
         opts = _scan_opts(b)
     except ValueError as e:
         return {"error": str(e)}, 400
-    STORE.save_settings({k: b[k] for k in ("roots", "types", "min_size", "skip_system") if k in b})
+    if not b.get("once"):  # فحص مجلد من الزر اليمين ما بيغيّر المواقع المحفوظة
+        STORE.save_settings({k: b[k] for k in ("roots", "types", "min_size", "skip_system") if k in b})
     if not SCANNER.start(opts):
         return {"error": "يوجد فحص قيد التشغيل حالياً"}, 409
     return {"ok": True}
@@ -868,10 +873,11 @@ def r_space_recycle(b):
 
 def r_compress_find(b):
     folders = [f for f in b.get("folders", []) if isinstance(f, str) and os.path.isdir(f)]
-    if not folders:
+    files = [f for f in b.get("files", []) if isinstance(f, str) and os.path.isfile(f)]
+    if not folders and not files:
         return {"error": "حدد مجلداً واحداً على الأقل"}, 400
     kinds = [k for k in b.get("kinds", ["image", "video"]) if k in ("image", "video")]
-    if not COMP.find({"folders": folders, "kinds": kinds, "min_image": int(b.get("min_image", 1048576)),
+    if not COMP.find({"folders": folders, "files": files, "kinds": kinds, "min_image": int(b.get("min_image", 1048576)),
                       "min_video": int(b.get("min_video", 52428800))}):
         return {"error": "توجد عملية قيد التنفيذ"}, 409
     return {"ok": True}
@@ -1045,6 +1051,94 @@ def r_weekly_test(b):
     return {"ok": True, "tray": WINDOW.get("tray") is not None}
 
 
+INTENT = {"list": []}  # طلبات الزر اليمين بانتظار الواجهة
+
+
+def shell_open(b):
+    verb, path = str(b.get("verb", "")), str(b.get("path", ""))
+    if verb not in shellmenu.VERBS or not os.path.lexists(path):
+        return False
+    if verb == "shred":
+        try:
+            SHRED.add([path])
+        except RuntimeError:
+            pass
+    INTENT["list"] = (INTENT["list"] + [{"verb": verb, "path": path, "dir": os.path.isdir(path)}])[-50:]
+    return True
+
+
+def r_shell_open(b):
+    if not shell_open(b):
+        return {"error": "طلب غير صالح"}, 400
+
+    def front():
+        f, w = WINDOW.get("show"), WINDOW.get("w")
+        if f:
+            f()
+        if w:
+            try:
+                w.evaluate_js("shellTake()")
+            except Exception:  # noqa: BLE001
+                pass
+    threading.Thread(target=front, daemon=True).start()
+    return {"ok": True}
+
+
+def r_shell_take(b):
+    out, INTENT["list"] = INTENT["list"], []
+    return {"list": out}
+
+
+def r_shell_set(b):
+    try:
+        shellmenu.set_on(bool(b.get("on")))
+    except (RuntimeError, OSError) as e:
+        return {"error": str(e)}, 400
+    STORE.save_settings({"shell_menu": bool(b.get("on"))})
+    return {"ok": True}
+
+
+def r_shell_classic(b):
+    if not shellmenu.is_win11():
+        return {"error": "هذا الخيار مخصص لويندوز 11"}, 400
+    try:
+        shellmenu.set_classic(bool(b.get("on")))
+    except OSError as e:
+        return {"error": str(e)}, 400
+    return {"ok": True, "classic": shellmenu.classic_on()}
+
+
+def r_shell_restart(b):
+    threading.Thread(target=shellmenu.restart_explorer, daemon=True).start()
+    return {"ok": True}
+
+
+def r_shred_add(b):
+    paths = [x for x in b.get("paths", []) if isinstance(x, str) and x.strip()]
+    try:
+        SHRED.add(paths)
+    except RuntimeError as e:
+        return {"error": str(e)}, 409
+    return {"ok": True}
+
+
+def r_shred_pick(b):
+    w = WINDOW["w"]
+    if w is None:
+        return {"error": "أدخل المسار يدوياً", "manual": True}, 400
+    import webview
+    res = w.create_file_dialog(webview.OPEN_DIALOG, allow_multiple=True)
+    return r_shred_add({"paths": list(res)}) if res else {"ok": True}
+
+
+def r_shred_run(b):
+    try:
+        SHRED.run(b.get("rev"), b.get("word", ""), bool(b.get("traces", True)), bool(b.get("trim", True)))
+    except (RuntimeError, ValueError) as e:
+        return {"error": str(e)}, 400
+    return {"ok": True}
+
+
 def r_window_show(b):
     f = WINDOW.get("show")
     if f:
@@ -1063,6 +1157,16 @@ ROUTES = {
     "/api/weekly/set": r_weekly_set,
     "/api/weekly/test": r_weekly_test,
     "/api/window/show": r_window_show,
+    "/api/shell/open": r_shell_open,
+    "/api/shell/take": r_shell_take,
+    "/api/shell/set": r_shell_set,
+    "/api/shell/classic": r_shell_classic,
+    "/api/shell/restart": r_shell_restart,
+    "/api/shred/add": r_shred_add,
+    "/api/shred/pick": r_shred_pick,
+    "/api/shred/remove": lambda b: (SHRED.remove(str(b.get("id") or "")), {"ok": True})[-1],
+    "/api/shred/run": r_shred_run,
+    "/api/shred/cancel": lambda b: (SHRED.cancel(), {"ok": True})[-1],
     "/api/space/scan": r_space_scan,
     "/api/space/cancel": lambda b: (SPACE.cancel(), {"ok": True})[-1],
     "/api/space/recycle": r_space_recycle,
