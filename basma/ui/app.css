@@ -388,3 +388,48 @@ select.input option { background:var(--solid) }
 .lrow .minw { display:flex; flex-direction:column; gap:1px; min-width:0 }
 .lrow.locked { opacity:.6; cursor:default }
 .lockhint { width:100%; display:flex; align-items:center; gap:8px; color:var(--amber) }
+
+/* الخصوصية، الأمان، التنظيف المجدول */
+.cnt.bad { background:rgba(255,93,115,.18); color:var(--red) }
+.pgrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:12px; margin-bottom:18px }
+.pcard { display:flex; gap:12px; align-items:flex-start; padding:14px 16px; cursor:pointer; border:1px solid var(--line); transition:.15s }
+.pcard.on { border-color:rgba(124,92,255,.55); background:color-mix(in srgb, var(--a1) 8%, var(--panel)) }
+.pcard.locked { opacity:.55; cursor:default }
+.pcard .grow { display:flex; flex-direction:column; gap:3px; min-width:0 }
+.pcard .meta { font-size:12px; color:var(--mut); margin-top:2px }
+.pcard .cb { width:20px; height:20px; border-radius:6px; border:2px solid var(--line2); flex:none; display:grid; place-items:center; margin-top:2px }
+.pcard.on .cb { background:var(--grad); border-color:transparent; color:#fff }
+.sech { margin:6px 4px 10px; display:flex; align-items:center; gap:8px; font-weight:600 }
+.sech .small { font-weight:400 }
+.setlist .setrow { padding:14px 18px }
+.sechero { display:flex; align-items:center; gap:18px; padding:20px 22px; margin-bottom:16px }
+.sechero .big { width:64px; height:64px; border-radius:18px; display:grid; place-items:center; flex:none }
+.sechero .big svg { width:34px; height:34px }
+.sechero.good .big { background:rgba(52,227,161,.14); color:var(--green) }
+.sechero.warn .big { background:rgba(255,181,71,.14); color:var(--amber) }
+.sechero.bad .big { background:rgba(255,93,115,.14); color:var(--red) }
+.sechero .grow { display:flex; flex-direction:column; gap:4px }
+.sechero h2 { font-size:20px }
+.chk2 { display:flex; align-items:center; gap:12px; padding:13px 18px; border-bottom:1px solid var(--line) }
+.chk2:last-child { border-bottom:none }
+.chk2 .grow { display:flex; flex-direction:column; gap:2px; min-width:0 }
+.chk2 .st { width:10px; height:10px; border-radius:50%; flex:none }
+.st.good { background:var(--green) } .st.warn { background:var(--amber) } .st.bad { background:var(--red) } .st.info { background:var(--a2) }
+.scanbtns { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:12px; margin-bottom:18px }
+.scanbtn { padding:16px; display:flex; flex-direction:column; gap:6px; cursor:pointer; border:1px solid var(--line); text-align:right; color:var(--text); font:inherit }
+.scanbtn:hover { border-color:rgba(124,92,255,.5) }
+.scanbtn:disabled { opacity:.5; cursor:default }
+.thr { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,2fr) auto auto; gap:12px; align-items:center; padding:11px 18px; border-bottom:1px solid var(--line); font-size:13px }
+.thr:last-child { border-bottom:none }
+.schgrid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px }
+@media (max-width:1000px) { .schgrid { grid-template-columns:1fr } .thr { grid-template-columns:minmax(0,1fr) auto } .thr .small.ell { display:none } }
+.schcard { padding:18px 20px; display:flex; flex-direction:column; gap:14px }
+.schcard h3 { font-size:15px }
+.daypick { display:flex; flex-wrap:wrap; gap:6px }
+.daypick button { border:1px solid var(--line); background:var(--panel2); color:var(--mut); border-radius:9px; padding:6px 10px; cursor:pointer; font:inherit; font-size:12.5px }
+.daypick button.on { background:var(--grad); color:#fff; border-color:transparent }
+.timein { background:var(--panel2); border:1px solid var(--line); color:var(--text); border-radius:10px; padding:7px 10px; font:inherit; direction:ltr; color-scheme:dark }
+.optrow { display:flex; align-items:center; gap:10px; cursor:pointer; padding:6px 0 }
+.optrow .grow { display:flex; flex-direction:column; gap:1px }
+.runlist .rr { display:flex; justify-content:space-between; gap:10px; padding:9px 0; border-bottom:1px solid var(--line); font-size:13px }
+.runlist .rr:last-child { border-bottom:none }

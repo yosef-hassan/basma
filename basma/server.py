@@ -11,7 +11,7 @@ from collections import OrderedDict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from . import actions, apps, compress, traces, media, organize, space, startup, swupdate, system, updater
+from . import actions, apps, compress, privacy, schedule, security, traces, media, organize, space, startup, swupdate, system, updater
 from .engine import ALL_CATS, EXT_TO_CAT, Scanner, ToolsJob, norm
 from .store import Store, data_dir
 
@@ -31,6 +31,8 @@ UPDATER = updater.Updater(VERSION)
 APPS = apps.AppsJob()
 STARTUP = startup.StartupJob()
 SWUP = swupdate.SwUpdateJob()
+PRIV = privacy.PrivacyJob()
+SEC = security.SecurityJob()
 WINDOW = {"w": None}  # بيتعبى من app.py لما تكون نافذة pywebview شغالة
 THUMBS = OrderedDict()
 
@@ -203,6 +205,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"status": STARTUP.get(), "items": STARTUP.get_items(), "admin": system.is_admin()})
         if p == "/api/swupdates":
             return self._json({"status": SWUP.get(), "items": SWUP.get_items(), "busy": SWUP.busy()})
+        if p == "/api/privacy":
+            return self._json({"status": PRIV.get(), "result": PRIV.result})
+        if p == "/api/security":
+            return self._json({"status": SEC.get(), "result": SEC.result, "task": SEC.task})
+        if p == "/api/schedule":
+            return self._json(r_schedule_get())
         if p == "/api/update":
             return self._json(UPDATER.status())
         if p == "/api/thumb":
@@ -456,6 +464,17 @@ def dashboard():
     lv = system.live()
     wasted = SCANNER.results()["summary"]["wasted"] if SCANNER.groups else int(STORE.get("last_wasted", 0) or 0)
     pts, items = system.score(lv, TEMP.result, HEALTH.result, wasted, SYSF.result)
+    sec = SEC.result
+    if sec:
+        if sec.get("open_threats"):
+            pts -= 20
+            items.insert(0, {"sev": "bad", "title": "تهديدات أمنية تحتاج إلى إجراء",
+                             "detail": f"اكتشف Microsoft Defender {sec['open_threats']} تهديد لم يُعالَج بعد", "go": "security", "minus": 20})
+        for c in sec["checks"]:
+            if c["key"] != "threats" and c["state"] == "bad":
+                pts -= 12
+                items.insert(0, {"sev": "bad", "title": c["title"], "detail": c["detail"], "go": "security", "minus": 12})
+        pts = max(0, pts)
     ready = {"temp": TEMP.result is not None, "health": HEALTH.result is not None, "sysfiles": SYSF.result is not None}
     return {"score": pts, "items": items, "live": lv, "ready": ready, "admin": system.is_admin(),
             "stats": STORE.stats(), "dups": {"wasted": wasted, "groups": len(SCANNER.groups)},
@@ -532,6 +551,89 @@ def r_swup_install(b):
     except ValueError as e:
         return {"error": str(e)}, 400
     return {"ok": True, "ids": ids}
+
+
+def r_privacy_clean(b):
+    keys = [k for k in b.get("keys", []) if isinstance(k, str)]
+    if not keys:
+        return {"error": "حدد عنصراً واحداً على الأقل"}, 400
+    rep = privacy.clean_traces(keys)
+    freed = sum(x["freed"] for x in rep)
+    if freed:
+        STORE.add_history("آثار النشاط", freed, "clean", None, "privacy")
+    PRIV.start()
+    return {"report": rep, "freed": freed}
+
+
+def r_privacy_set(b):
+    try:
+        privacy.set_setting(str(b.get("id", "")), bool(b.get("on")))
+    except (ValueError, PermissionError) as e:
+        return {"error": str(e)}, 400
+    except OSError:
+        return {"error": "تعذر تغيير الإعداد"}, 400
+    with PRIV.lock:
+        if PRIV.result:
+            PRIV.result["settings"] = privacy.settings_list()
+    return {"ok": True}
+
+
+def r_security_run(b):
+    try:
+        SEC.run(str(b.get("kind", "")), b.get("path") if isinstance(b.get("path"), str) else None)
+    except (ValueError, RuntimeError) as e:
+        return {"error": str(e)}, 400
+    return {"ok": True}
+
+
+def r_security_fix(b):
+    try:
+        res = security.fix(str(b.get("key", "")))
+    except (ValueError, PermissionError, RuntimeError) as e:
+        return {"error": str(e)}, 400
+    except (OSError, KeyError):
+        return {"error": "تعذر فتح الإعداد"}, 400
+    if res == "fixed":
+        SEC.start()
+    return {"ok": True, "result": res}
+
+
+def r_schedule_get():
+    cfg = {**schedule.DEFAULT, **(STORE.get("schedule") or {})}
+    return {"config": cfg, "task": schedule.task_info(), "runs": list(reversed(STORE.get("schedule_runs") or []))[:10],
+            "temp_cats": [{"key": k, "name": n, "desc": d, "icon": ic} for k, n, d, ic, *_ , adm in system.TEMP_CATS if k in schedule.ALLOWED_TEMP],
+            "privacy_cats": [{"key": t["key"], "name": t["name"], "desc": t["desc"], "icon": t["icon"]}
+                             for t in (PRIV.result or {}).get("traces", []) if t["key"] in schedule.ALLOWED_PRIV]}
+
+
+def r_schedule_save(b):
+    c = b.get("config") or {}
+    cfg = {**schedule.DEFAULT, **(STORE.get("schedule") or {})}
+    if c.get("freq") in ("daily", "weekly", "monthly"):
+        cfg["freq"] = c["freq"]
+    if isinstance(c.get("day"), int) and 0 <= c["day"] <= 6:
+        cfg["day"] = c["day"]
+    import re as _re
+    if isinstance(c.get("time"), str) and _re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", c["time"]):
+        cfg["time"] = c["time"]
+    if isinstance(c.get("temp"), list):
+        cfg["temp"] = [k for k in c["temp"] if k in schedule.ALLOWED_TEMP]
+    if isinstance(c.get("privacy"), list):
+        cfg["privacy"] = [k for k in c["privacy"] if k in schedule.ALLOWED_PRIV]
+    if "enabled" in c:
+        cfg["enabled"] = bool(c["enabled"])
+    try:
+        schedule.apply(cfg)
+    except RuntimeError as e:
+        return {"error": str(e)}, 400
+    STORE.set("schedule", cfg)
+    return r_schedule_get()
+
+
+def r_schedule_run(b):
+    run = schedule.run_clean(STORE, "manual")
+    TEMP.start()
+    return {"run": run}
 
 
 def r_update_install(b):
@@ -665,6 +767,15 @@ ROUTES = {
     "/api/startup/reveal": r_startup_reveal,
     "/api/swupdates/scan": lambda b: (SWUP.start(), {"ok": True})[-1],
     "/api/swupdates/install": r_swup_install,
+    "/api/privacy/scan": lambda b: (PRIV.start(), {"ok": True})[-1],
+    "/api/privacy/clean": r_privacy_clean,
+    "/api/privacy/set": r_privacy_set,
+    "/api/security/scan": lambda b: (SEC.start(), {"ok": True})[-1],
+    "/api/security/run": r_security_run,
+    "/api/security/cancel": lambda b: (SEC.cancel_scan(), {"ok": True})[-1],
+    "/api/security/fix": r_security_fix,
+    "/api/schedule/save": r_schedule_save,
+    "/api/schedule/run": r_schedule_run,
     "/api/update/check": lambda b: (UPDATER.check(), {"ok": True})[-1],
     "/api/update/download": lambda b: {"ok": UPDATER.download()},
     "/api/update/install": r_update_install,

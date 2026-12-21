@@ -4,10 +4,23 @@ import sys
 import threading
 import webbrowser
 
-from . import server
+
+
+def clean_only():
+    """تشغيل من المهمة المجدولة: تنظيف بالخلفية بدون واجهة."""
+    from .schedule import run_clean
+    from .store import Store
+    st = Store()
+    try:
+        run_clean(st)
+    finally:
+        st.flush()
 
 
 def main():
+    if "--clean" in sys.argv:
+        return clean_only()
+    from . import server
     httpd = server.make_server()
     url = f"http://127.0.0.1:{httpd.server_address[1]}/"
     # فحوصات خفيفة بالخلفية عشان لوحة "حالة جهازك" تكون جاهزة
@@ -16,6 +29,8 @@ def main():
     server.HEALTH.start()
     server.STARTUP.start()
     server.SWUP.start()
+    server.PRIV.start()
+    server.SEC.start()
     if server.STORE.settings().get("auto_update", True):
         threading.Timer(4.0, server.UPDATER.check).start()
     use_browser = "--browser" in sys.argv

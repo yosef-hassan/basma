@@ -27,7 +27,7 @@
       <button class="nav" data-go="temp" style="--h:#22d3ee"><span class="t"><span data-icon="sparkles"></span></span><span class="l">ملفات مؤقتة</span><span class="cnt" id="cntTemp" hidden></span></button>
       <button class="nav" data-go="home" style="--h:#22d3ee"><span class="t"><span data-icon="copy"></span></span><span class="l">ملفات مكررة</span><span class="dotbadge busy" id="scanDot" hidden></span><span class="cnt" id="cntDups" hidden></span></button>
       <button class="nav" data-go="sysfiles" style="--h:#22d3ee"><span class="t"><span data-icon="db"></span></span><span class="l">ملفات النظام</span><span class="cnt" id="cntSys" hidden></span></button>
-      <button class="nav" data-go="soon" data-title="الخصوصية" data-ic="lock" style="--h:#22d3ee"><span class="t"><span data-icon="lock"></span></span><span class="l">الخصوصية</span><span class="soon">قريباً</span></button>
+      <button class="nav" data-go="privacy" style="--h:#22d3ee"><span class="t"><span data-icon="lock"></span></span><span class="l">الخصوصية</span><span class="cnt" id="cntPriv" hidden></span></button>
 
       <div class="grp">مساحة</div>
       <button class="nav" data-go="space" style="--h:#ffb547"><span class="t"><span data-icon="pie"></span></span><span class="l">محلل المساحة</span></button>
@@ -41,10 +41,10 @@
       <button class="nav" data-go="swup" style="--h:#34e3a1"><span class="t"><span data-icon="refresh"></span></span><span class="l">تحديثات البرامج</span><span class="cnt" id="cntSwup" hidden></span><span class="dotbadge" id="swupDot" hidden></span></button>
 
       <div class="grp">أمان</div>
-      <button class="nav" data-go="soon" data-title="فاحص الأمان" data-ic="shield" style="--h:#a78bfa"><span class="t"><span data-icon="shield"></span></span><span class="l">الأمان</span><span class="soon">قريباً</span></button>
+      <button class="nav" data-go="security" style="--h:#a78bfa"><span class="t"><span data-icon="shield"></span></span><span class="l">الأمان</span><span class="cnt bad" id="cntSec" hidden></span><span class="dotbadge" id="secDot" hidden></span></button>
     </div>
     <div class="navs bottom">
-      <button class="nav" data-go="soon" data-title="التنظيف المجدول" data-ic="calendar" style="--h:#8a8fb0"><span class="t"><span data-icon="calendar"></span></span><span class="l">التنظيف المجدول</span><span class="soon">قريباً</span></button>
+      <button class="nav" data-go="schedule" style="--h:#8a8fb0"><span class="t"><span data-icon="calendar"></span></span><span class="l">التنظيف المجدول</span><span class="cnt" id="cntSched" hidden></span></button>
       <button class="nav" data-go="history" style="--h:#8a8fb0"><span class="t"><span data-icon="history"></span></span><span class="l">السجل</span></button>
       <button class="nav" data-go="settings" style="--h:#8a8fb0"><span class="t"><span data-icon="settings"></span></span><span class="l">الإعدادات</span></button>
     </div>
@@ -251,6 +251,29 @@
       <div id="swBody"></div>
     </section>
 
+    <!-- ================= الخصوصية ================= -->
+    <section class="screen" id="privacy">
+      <div class="top"><div><h1>الخصوصية</h1><div class="sub">مسح آثار نشاطك على الجهاز، والتحكم في البيانات التي يجمعها ويندوز عنك</div></div>
+        <div class="row" style="margin-right:auto">
+          <button class="btn ghost sm" id="prRe"><span data-icon="refresh" data-size="sm"></span> إعادة الفحص</button>
+          <button class="btn" id="prClean" disabled><span data-icon="sparkles" data-size="sm"></span> <span id="prCleanLbl">مسح المحدد</span></button></div></div>
+      <div id="prBody"></div>
+    </section>
+
+    <!-- ================= الأمان ================= -->
+    <section class="screen" id="security">
+      <div class="top"><div><h1>الأمان</h1><div class="sub">حالة الحماية في جهازك عبر Microsoft Defender وجدار الحماية وإعدادات ويندوز الأمنية</div></div>
+        <button class="btn ghost sm" id="secRe" style="margin-right:auto"><span data-icon="refresh" data-size="sm"></span> إعادة الفحص</button></div>
+      <div id="secBody"></div>
+    </section>
+
+    <!-- ================= التنظيف المجدول ================= -->
+    <section class="screen" id="schedule">
+      <div class="top"><div><h1>التنظيف المجدول</h1><div class="sub">ينظّف بصمة جهازك تلقائياً في الموعد الذي تختاره، في الخلفية ودون أن يفتح نافذته</div></div>
+        <button class="btn ghost sm" id="schRun" style="margin-right:auto"><span data-icon="sparkles" data-size="sm"></span> التنظيف الآن</button></div>
+      <div id="schBody"></div>
+    </section>
+
     <!-- ================= الإعدادات ================= -->
     <section class="screen" id="settings">
       <div class="top"><div><h1>الإعدادات</h1><div class="sub" id="aboutLine"></div></div></div>
@@ -281,6 +304,7 @@
 <script src="/ui/system.js"></script>
 <script src="/ui/space.js"></script>
 <script src="/ui/programs.js"></script>
+<script src="/ui/protect.js"></script>
 <script src="/ui/update.js"></script>
 </body>
 </html>
