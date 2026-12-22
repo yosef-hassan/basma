@@ -178,7 +178,7 @@ class DownloadGuard:
             return
         self.scan_file(path, size)
 
-    def scan_file(self, path, size=None):
+    def scan_file(self, path, size=None, log=True):
         name = os.path.basename(path)
         if size is None:
             try:
@@ -222,8 +222,10 @@ class DownloadGuard:
             ent.update(state="error", detail=str(e))
         finally:
             self.scanning = None
+        if not log:
+            return ent
         with self.lock:
-            log = self.log()
-            log.append(ent)
-            self.store.set("dl_log", log[-60:])
+            rows = self.log()
+            rows.append(ent)
+            self.store.set("dl_log", rows[-60:])
         return ent

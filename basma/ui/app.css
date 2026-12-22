@@ -535,3 +535,22 @@ select.sel { padding:6px 10px; font-size:12.5px; color:var(--text) }
 .shrun { padding:26px; display:flex; flex-direction:column; gap:12px; align-items:center; text-align:center }
 .shbar { width:100%; height:8px; border-radius:8px; background:var(--line2); overflow:hidden }
 .shbar i { display:block; height:100%; background:var(--grad); transition:width .4s }
+
+/* ---------- فحص الإنترنت، الكاميرا، الخزنة */
+.note.bad { background:rgba(255,93,115,.09); border-color:rgba(255,93,115,.3) } .note.bad svg.i { color:var(--red) }
+.ntlive b { font-size:40px; font-weight:700; line-height:1.2 } .ntbad { color:var(--red) }
+.ntpath { display:flex; align-items:center; gap:10px; padding:20px 24px; margin-bottom:16px }
+.ntpath .nd { display:flex; flex-direction:column; align-items:center; gap:7px; min-width:104px; text-align:center }
+.ntpath .ln { flex:1; height:3px; border-radius:3px; margin-bottom:52px }
+.vtbox { max-width:480px; margin:10px auto; padding:30px; display:flex; flex-direction:column; gap:12px; text-align:center }
+.vtbox .btn { justify-content:center } .vtbox .t.big { margin-bottom:0 } .vtbox .note { margin:0; text-align:right }
+.vtpw { display:flex; gap:8px; margin-bottom:8px } .vtbox .vtpw { margin:0 } .vtpw .input { flex:1; min-width:0 }
+.vterr { color:var(--red); font-size:12.5px; min-height:19px } .vthint { text-align:right }
+.vtloc { display:flex; align-items:center; gap:10px; text-align:right; border:1px solid var(--line); border-radius:12px; padding:10px 14px }
+.vtloc .grow { display:flex; flex-direction:column; min-width:0 } .vtloc .ell { overflow:hidden; text-overflow:ellipsis; white-space:nowrap } .vtloc .ltr { text-align:right }
+.vtkey { font:600 16px/1.9 Consolas,monospace; text-align:center; padding:12px; border-radius:12px; background:var(--panel2); border:1px dashed var(--line2); user-select:all; word-spacing:4px }
+.vtdrop { padding:18px } .vtbar { display:flex; align-items:center; gap:12px; margin-bottom:12px } .vtbar .input { width:220px }
+.vtpath { flex:1; display:flex; flex-wrap:wrap; align-items:center; gap:4px; color:var(--mut) }
+.vtpath button { background:none; border:none; cursor:pointer; padding:5px 8px; border-radius:8px; font-weight:600; color:var(--text) } .vtpath button:hover { background:var(--panel2) }
+.vtsel { display:flex; align-items:center; gap:8px; padding:9px 14px; margin-bottom:12px } .vtname { cursor:pointer }
+.vtrow .cbx { position:static; cursor:pointer; flex:none }

@@ -6,6 +6,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const num = (n) => Number(n || 0).toLocaleString("en");
 
 const ICONS = {
+  camera: '<rect x="3" y="7" width="12.5" height="10.5" rx="2.5"/><path d="M15.5 11.2l5-3v8.1l-5-3z"/>',
   gamepad: '<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 10.5v4M5 12.5h4"/><path d="M15.5 11.5h.01M18 14h.01"/>',
   shred: '<path d="M6 11V5a2 2 0 0 1 2-2h6l4 4v4"/><path d="M3 11h18"/><path d="M7 15v5M12 15v6M17 15v5"/>',
   ban: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',

@@ -2,7 +2,7 @@
 ; البناء: python packaging/build.py  (بيمرر AppVersion)
 
 #ifndef AppVersion
-  #define AppVersion "1.2.1"
+  #define AppVersion "1.3.0"
 #endif
 #define AppName "بصمة"
 #define AppExe "Basma.exe"

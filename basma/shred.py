@@ -38,6 +38,7 @@ k32.FindFirstStreamW.restype = wintypes.HANDLE
 k32.FindNextStreamW.argtypes = [wintypes.HANDLE, ctypes.c_void_p]
 k32.FindClose.argtypes = [wintypes.HANDLE]
 INVALID = ctypes.c_void_p(-1).value
+GUARDED = {"vault": None}  # مجلد خزنة بصمة
 
 
 def _lp(p):
@@ -140,6 +141,11 @@ def why_blocked(p):
     for g in _known_folders():
         if n == g or g.startswith(n + "\\"):
             return "مجلد أساسي في ويندوز أو يحتوي عليه"
+    v = GUARDED["vault"]
+    if v:
+        v = os.path.normcase(os.path.realpath(v)).rstrip("\\")
+        if n == v or n.startswith(v + "\\") or v.startswith(n + "\\"):
+            return "يحتوي على خزنة بصمة"
     own = [data_dir()] + ([os.path.dirname(sys.executable)] if getattr(sys, "frozen", False) else [])
     for g in own + [os.environ.get("SystemRoot") or "C:\\Windows"]:
         g = os.path.normcase(os.path.realpath(g)).rstrip("\\")

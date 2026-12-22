@@ -71,6 +71,8 @@ def main():
     server.GUARD.ensure()
     server.GAME.ensure_watch()
     server.WEEKLY.ensure()
+    server.CAM.ensure()
+    server.VAULT.start()
     # ملفات التحديثات اللي انثبتت ما عاد إلها لزوم
     threading.Timer(10.0, server.UPDATER.cleanup).start()
     if server.STORE.settings().get("auto_update", True):
@@ -87,6 +89,7 @@ def main():
         return bool(server.STORE.settings().get("run_background"))
 
     def shutdown():
+        server.VAULT.lock_now("exit")
         if server.GAME.active():
             server.GAME.stop()  # بنرجّع إعدادات الطاقة والإشعارات والبرامج
         server.SCANNER.cancel()
@@ -162,6 +165,10 @@ def main():
     def on_drop(e):
         files = (e.get("dataTransfer") or {}).get("files") or []
         paths = [f["pywebviewFullPath"] for f in files if f.get("pywebviewFullPath")]
+        if paths and server.VAULT.master and window.evaluate_js("S.screen") == "vault":
+            import json
+            window.evaluate_js(f"vtAddPaths({json.dumps(paths)})")
+            return
         if paths:
             try:
                 server.SHRED.add(paths)
@@ -172,6 +179,9 @@ def main():
     def on_loaded():
         # إفلات الملفات بيشتغل بس على مربع الحذف النهائي
         box = window.dom.get_element("#shDrop")
+        if box:
+            box.events.drop += on_drop
+        box = window.dom.get_element("#vtDrop")
         if box:
             box.events.drop += on_drop
 

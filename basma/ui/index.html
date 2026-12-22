@@ -25,6 +25,7 @@
       <button class="nav" data-go="perf" style="--h:#7c5cff"><span class="t"><span data-icon="activity"></span></span><span class="l">الأداء</span></button>
       <button class="nav" data-go="power" style="--h:#34e3a1"><span class="t"><span data-icon="battery"></span></span><span class="l">البطارية والحرارة</span><span class="cnt bad" id="cntPower" hidden></span></button>
       <button class="nav" data-go="repair" style="--h:#ff5d8f"><span class="t"><span data-icon="wrench"></span></span><span class="l">إصلاح النظام</span><span class="dotbadge busy" id="repairDot" hidden></span></button>
+      <button class="nav" data-go="net" style="--h:#22d3ee"><span class="t"><span data-icon="globe"></span></span><span class="l">فحص الإنترنت</span><span class="dotbadge busy" id="netDot" hidden></span></button>
 
       <div class="grp">تنظيف</div>
       <button class="nav" data-go="temp" style="--h:#22d3ee"><span class="t"><span data-icon="sparkles"></span></span><span class="l">ملفات مؤقتة</span><span class="cnt" id="cntTemp" hidden></span></button>
@@ -48,6 +49,8 @@
       <button class="nav" data-go="security" style="--h:#a78bfa"><span class="t"><span data-icon="shield"></span></span><span class="l">الأمان</span><span class="cnt bad" id="cntSec" hidden></span><span class="dotbadge" id="secDot" hidden></span></button>
       <button class="nav" data-go="dlguard" style="--h:#a78bfa"><span class="t"><span data-icon="dlshield"></span></span><span class="l">حماية التنزيلات</span></button>
       <button class="nav" data-go="shred" style="--h:#a78bfa"><span class="t"><span data-icon="shred"></span></span><span class="l">الحذف النهائي</span><span class="dotbadge busy" id="shredDot" hidden></span></button>
+      <button class="nav" data-go="camera" style="--h:#a78bfa"><span class="t"><span data-icon="camera"></span></span><span class="l">الكاميرا والميكروفون</span></button>
+      <button class="nav" data-go="vault" style="--h:#a78bfa"><span class="t"><span data-icon="lock"></span></span><span class="l">خزنة الملفات</span><span class="dotbadge" id="vaultDot" title="الخزنة مفتوحة" hidden></span></button>
     </div>
     <div class="navs bottom">
       <button class="nav" data-go="game" style="--h:#8a8fb0"><span class="t"><span data-icon="gamepad"></span></span><span class="l">وضع الألعاب</span><span class="dotbadge on" id="gameDot" hidden></span></button>
@@ -303,6 +306,28 @@
       <div id="shBody"></div>
     </section>
 
+    <!-- ================= فحص الإنترنت ================= -->
+    <section class="screen" id="net">
+      <div class="top"><div><h1>فحص الإنترنت</h1><div class="sub">قياس السرعة والاستجابة، وتحديد مصدر المشكلة: جهازك أو الراوتر أو مزود الخدمة</div></div>
+        <div class="row" style="margin-right:auto"><button class="btn ghost sm" id="netQuick">فحص دون قياس السرعة</button><button class="btn sm" id="netGo">بدء الفحص</button></div></div>
+      <div id="netBody"></div>
+    </section>
+
+    <!-- ================= الكاميرا والميكروفون ================= -->
+    <section class="screen" id="camera">
+      <div class="top"><div><h1>الكاميرا والميكروفون</h1><div class="sub">البرامج التي استخدمتهما على هذا الجهاز، ومتى استخدمتهما</div></div></div>
+      <div id="camBody"></div>
+    </section>
+
+    <!-- ================= خزنة الملفات ================= -->
+    <section class="screen" id="vault">
+      <div class="top"><div><h1>خزنة الملفات</h1><div class="sub">مجلد مشفّر لا يُفتح إلا بكلمة المرور</div></div>
+        <button class="btn sm" id="vtLock" style="margin-right:auto" hidden><span data-icon="lock" data-size="sm"></span> قفل الآن</button></div>
+      <div class="shdrop vtdrop" id="vtDrop" hidden><b>اسحب الملفات إلى هنا لإضافتها إلى الخزنة</b>
+        <div class="row" style="justify-content:center;margin-top:10px"><button class="btn ghost sm" id="vtFiles"><span data-icon="plus" data-size="sm"></span> اختيار ملفات</button><button class="btn ghost sm" id="vtFolder"><span data-icon="folder" data-size="sm"></span> اختيار مجلد</button></div></div>
+      <div id="vtBody"></div>
+    </section>
+
     <!-- ================= وضع الألعاب ================= -->
     <section class="screen" id="game">
       <div class="top"><div><h1>وضع الألعاب</h1><div class="sub">تفريغ موارد الجهاز للعبة أو لبرنامج ثقيل بضغطة واحدة، وإرجاع كل شيء كما كان عند الإيقاف</div></div></div>
@@ -376,5 +401,6 @@
 <script src="/ui/update.js"></script>
 <script src="/ui/maint.js"></script>
 <script src="/ui/extras.js"></script>
+<script src="/ui/guardian.js"></script>
 </body>
 </html>

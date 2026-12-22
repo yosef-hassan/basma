@@ -11,15 +11,16 @@ from collections import OrderedDict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from . import game, guard, maint, perf, pup, shellmenu, shred, tray as traymod, weekly
+from . import camwatch, game, guard, maint, nettest, perf, pup, shellmenu, shred, tray as traymod, weekly
 import threading
+from . import vault as vaultmod
 from .elevate import run_admin_ps
 from . import actions, apps, compress, privacy, schedule, security, traces, media, organize, space, startup, swupdate, system, updater
 from .engine import ALL_CATS, EXT_TO_CAT, Scanner, ToolsJob, norm
 from .store import Store, data_dir
 
 APP_NAME = "بصمة"
-VERSION = "1.2.1"
+VERSION = "1.3.0"
 UI_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui")
 
 STORE = Store()
@@ -112,7 +113,21 @@ def _collect():
 GUARD = guard.DownloadGuard(STORE, notify)
 GAME = game.GameMode(STORE, notify)
 WEEKLY = weekly.Weekly(STORE, notify, _collect)
+NET = nettest.NetTest(STORE)
+CAM = camwatch.CamWatch(STORE, notify)
+VAULT = vaultmod.Vault(STORE, notify)
 THUMBS = OrderedDict()
+
+
+def _vault_shield(is_open):
+    """والخزنة مفتوحة: نافذة بصمة ما بتبين بلقطات الشاشة ولا بمشاركتها."""
+    try:
+        vaultmod.shield(is_open and VAULT.cfg()["shield"])
+    except OSError:
+        pass
+
+
+VAULT.on_change = _vault_shield
 
 
 def user_folder(name):
@@ -276,7 +291,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"status": APPS.get(), "items": APPS.get_items(), "task": APPS.task})
         if p == "/api/appicon":
             key = q.get("id", [""])[0]
-            data = APPS.icons.get(key) or STARTUP.icons.get(key)
+            data = APPS.icons.get(key) or STARTUP.icons.get(key) or CAM.icons.get(key)
             if not data:
                 return self._json({"error": "not found"}, 404)
             return self._send(200, data, "image/png", {"Cache-Control": "max-age=86400"})
@@ -296,6 +311,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(GUARD.state())
         if p == "/api/game":
             return self._json(GAME.state())
+        if p == "/api/net":
+            return self._json(NET.state())
+        if p == "/api/cam":
+            return self._json(CAM.state())
+        if p == "/api/vault":
+            return self._json({**VAULT.state(), "hello_can": vaultmod.hello_supported()})
         if p == "/api/shred":
             return self._json(SHRED.state())
         if p == "/api/pup":
@@ -607,6 +628,7 @@ def r_elevate(b):
         return {"error": "لم تتم الموافقة على صلاحيات المسؤول"}, 400
     # النسخة الجديدة اشتغلت كمدير، فبنسكّر هاي
     import threading
+    VAULT.lock_now("exit")
     threading.Timer(1.0, lambda: os._exit(0)).start()
     return {"ok": True}
 
@@ -815,6 +837,7 @@ def r_schedule_run(b):
 
 
 def r_update_install(b):
+    VAULT.lock_now("exit")  # بنحفظ الملفات المفتوحة قبل ما ينقفل بصمة
     STORE.flush()
     try:
         ok = UPDATER.install(lambda: os._exit(0))
@@ -1139,6 +1162,87 @@ def r_shred_run(b):
     return {"ok": True}
 
 
+def r_net_start(b):
+    return _guard(lambda: (NET.start(bool(b.get("speed", True))), {"ok": True})[-1])
+
+
+def r_net_fix(b):
+    return _guard(lambda: NET.fix(str(b.get("kind"))))
+
+
+def r_cam_set(b):
+    STORE.save_settings({"cam_watch": bool(b.get("on"))})
+    CAM.ensure()
+    return CAM.state()
+
+
+def r_cam_settings(b):
+    os.startfile(camwatch.SETTINGS["mic" if b.get("kind") == "mic" else "cam"])
+    return {"ok": True}
+
+
+def r_cam_check(b):
+    """فحص ملف برنامج من القائمة: التوقيع الرقمي، والتهديدات عبر Defender."""
+    path = str(b.get("path") or "")
+    if not CAM.known_path(path):
+        return {"error": "البرنامج غير موجود في القائمة"}, 400
+    if not os.path.isfile(path):
+        return {"error": "لم يعد ملف البرنامج موجوداً"}, 404
+    if b.get("reveal"):
+        actions.reveal(path)
+        return {"ok": True}
+    r = GUARD.scan_file(path, log=False)
+    return {"ok": True, "state": r.get("state"), "detail": r.get("detail")}
+
+
+def _vault(fn, auth=True):
+    """كل طلب على خزنة مفتوحة بده رمز الجلسة اللي طلع عند فتحها."""
+    def run(b):
+        try:
+            if auth:
+                VAULT.auth(b.get("t"), touch=not b.get("poll"))
+            r = fn(b)
+            return r if isinstance(r, dict) else {"ok": True}
+        except PermissionError as e:
+            return {"error": str(e), "locked": True}, 403
+        except vaultmod.VaultError as e:
+            return {"error": str(e)}, 400
+        except OSError as e:
+            return {"error": shred._err(e).replace("الحذف", "تنفيذ الإجراء")}, 500
+    return run
+
+
+def _strs(b, k):
+    return [x for x in (b.get(k) or []) if isinstance(x, str) and x.strip()]
+
+
+def r_vault_pick(b):
+    w = WINDOW["w"]
+    if w is None:
+        raise vaultmod.VaultError("أدخل المسار يدوياً")
+    import webview
+    return {"paths": list(w.create_file_dialog(webview.OPEN_DIALOG, allow_multiple=True) or [])}
+
+
+def r_vault_save_rec(b):
+    """حفظ مفتاح الاسترداد كملف نصي بمكان بيختاره المستخدم."""
+    folder, key = str(b.get("folder") or ""), str(b.get("key") or "")
+    vaultmod._norm_recovery(key)
+    if not os.path.isdir(folder) or vaultmod._inside(folder, VAULT.dir):
+        raise vaultmod.VaultError("اختر مجلداً خارج الخزنة")
+    p = os.path.join(folder, "مفتاح استرداد خزنة بصمة.txt")
+    if os.path.exists(p):
+        raise vaultmod.VaultError("يوجد ملف مفتاح سابق في هذا المجلد. اختر مجلداً آخر")
+    with open(p, "x", encoding="utf-8-sig") as f:
+        f.write(f"مفتاح استرداد خزنة بصمة\n\n{key}\n\nيفتح هذا المفتاح الخزنة دون كلمة المرور. احفظه بعيداً عن هذا الجهاز.\n")
+    return {"path": p}
+
+
+def r_vault_opts(b):
+    VAULT.set_opts(b)
+    _vault_shield(True)
+
+
 def r_window_show(b):
     f = WINDOW.get("show")
     if f:
@@ -1157,6 +1261,34 @@ ROUTES = {
     "/api/weekly/set": r_weekly_set,
     "/api/weekly/test": r_weekly_test,
     "/api/window/show": r_window_show,
+    "/api/net/start": r_net_start,
+    "/api/net/cancel": lambda b: (NET.cancel(), {"ok": True})[-1],
+    "/api/net/fix": r_net_fix,
+    "/api/cam/set": r_cam_set,
+    "/api/cam/settings": r_cam_settings,
+    "/api/cam/check": r_cam_check,
+    "/api/vault/create": _vault(lambda b: VAULT.create(b.get("pw"), b.get("parent") or None), False),
+    "/api/vault/attach": _vault(lambda b: VAULT.attach(str(b.get("folder") or "")), False),
+    "/api/vault/forget": _vault(lambda b: VAULT.forget(), False),
+    "/api/vault/unlock": _vault(lambda b: VAULT.unlock(str(b.get("how")), b.get("secret")), False),
+    "/api/vault/lock": _vault(lambda b: VAULT.lock_now("user"), False),
+    "/api/vault/view": _vault(lambda b: VAULT.view(str(b.get("at") or ""), str(b.get("q") or ""))),
+    "/api/vault/pick": _vault(r_vault_pick),
+    "/api/vault/add": _vault(lambda b: VAULT.add(_strs(b, "paths"), str(b.get("at") or ""), bool(b.get("erase", True)))),
+    "/api/vault/extract": _vault(lambda b: VAULT.extract(_strs(b, "ids"), _strs(b, "dirs"), str(b.get("folder") or ""), str(b.get("at") or ""), bool(b.get("remove")))),
+    "/api/vault/delete": _vault(lambda b: {"n": VAULT.delete(_strs(b, "ids"), _strs(b, "dirs"))}),
+    "/api/vault/rename": _vault(lambda b: VAULT.rename(b.get("id"), str(b.get("path") or ""), b.get("name"))),
+    "/api/vault/open": _vault(lambda b: VAULT.open_file(str(b.get("id")))),
+    "/api/vault/close": _vault(lambda b: VAULT.close_file(str(b.get("id")))),
+    "/api/vault/verify": _vault(lambda b: VAULT.verify()),
+    "/api/vault/cancel": _vault(lambda b: VAULT.cancel()),
+    "/api/vault/backup": _vault(lambda b: VAULT.set_backup(b["folder"]) if "folder" in b else VAULT.backup()),
+    "/api/vault/opts": _vault(r_vault_opts),
+    "/api/vault/password": _vault(lambda b: VAULT.change_pw(b.get("old"), b.get("new"), b.get("recovery"))),
+    "/api/vault/recovery": _vault(lambda b: {"recovery": VAULT.new_rec(b.get("pw"))}),
+    "/api/vault/saverec": _vault(r_vault_save_rec),
+    "/api/vault/hello": _vault(lambda b: VAULT.set_hello(bool(b.get("on")), b.get("pw"))),
+    "/api/vault/keyfile": _vault(lambda b: VAULT.set_keyfile(b.get("folder"), b.get("pw"))),
     "/api/shell/open": r_shell_open,
     "/api/shell/take": r_shell_take,
     "/api/shell/set": r_shell_set,

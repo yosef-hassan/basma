@@ -6,3 +6,6 @@ mutagen
 psutil
 pystray
 windows-toasts
+cryptography
+winrt-Windows.Security.Credentials
+winrt-Windows.Security.Cryptography
