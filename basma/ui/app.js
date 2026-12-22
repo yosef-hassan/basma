@@ -6,6 +6,16 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const num = (n) => Number(n || 0).toLocaleString("en");
 
 const ICONS = {
+  usb: '<rect x="8" y="9" width="8" height="12" rx="2"/><path d="M9.5 9V4h5v5M11 6.5v.01M13 6.5v.01"/>',
+  key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l8.5-8.5M16 7l2.5 2.5M13.5 9.5L16 12"/>',
+  diff: '<path d="M7 4v16M7 4L4 7M7 4l3 3M17 20V4M17 20l-3-3M17 20l3-3"/>',
+  lan: '<rect x="9" y="3.5" width="6" height="5" rx="1.2"/><rect x="3" y="15.5" width="6" height="5" rx="1.2"/><rect x="15" y="15.5" width="6" height="5" rx="1.2"/><path d="M12 8.5V12M6 15.5V12h12v3.5"/>',
+  conn: '<path d="M4 17V9M4 9L2 11M4 9l2 2"/><path d="M9.5 7v10M9.5 17l-2-2M9.5 17l2-2"/><path d="M14 6h7v12h-7M16.5 9.5h2M16.5 13h2"/>',
+  umbrella: '<path d="M12 3.5l7 2.5v5.5c0 4.5-3 8-7 9.5-4-1.5-7-5-7-9.5V6z"/><rect x="9" y="11" width="6" height="4.5" rx="1"/><path d="M10.2 11V9.8a1.8 1.8 0 0 1 3.6 0V11"/>',
+  backup: '<rect x="4" y="13" width="16" height="7" rx="2"/><path d="M7.5 16.5v.01M12 10V3.5M9 6.5l3-3 3 3"/>',
+  phone: '<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/>',
+  printer: '<path d="M7 9V4h10v5"/><rect x="4" y="9" width="16" height="8" rx="2"/><path d="M7 14h10v6H7z"/>',
+  chev: '<path d="M14.5 7l-5 5 5 5"/>',
   camera: '<rect x="3" y="7" width="12.5" height="10.5" rx="2.5"/><path d="M15.5 11.2l5-3v8.1l-5-3z"/>',
   gamepad: '<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 10.5v4M5 12.5h4"/><path d="M15.5 11.5h.01M18 14h.01"/>',
   shred: '<path d="M6 11V5a2 2 0 0 1 2-2h6l4 4v4"/><path d="M3 11h18"/><path d="M7 15v5M12 15v6M17 15v5"/>',
@@ -174,9 +184,33 @@ function go(id, navBtn) {
   if (id === "results") renderResults();
   if (id === "tools") renderTools();
   SCREEN_HOOKS[id]?.();
+  openGroup($(`.nav[data-go="${navId}"]`)?.closest(".ng")?.dataset.g);
   $(".main").scrollTop = 0;
   updateDock();
 }
+/* القائمة: عنوان واحد بيكون مفتوح، وتنبيهات اللي جواته بتبين عليه وهو مسكّر */
+function openGroup(id, toggle) {
+  const cur = $(".ng.open")?.dataset.g;
+  if (!id && !toggle) return;  // شاشة برا العناوين: بنترك القائمة متل ما هي
+  const next = toggle && cur === id ? null : id;
+  if (next === cur) return;
+  $$(".ng").forEach((g) => { const on = g.dataset.g === next; g.classList.toggle("open", on); $(".nhd", g).setAttribute("aria-expanded", on); $(".nsub", g).inert = !on; });
+  try { localStorage.setItem("navGroup", next || ""); } catch { /* مش مهم */ }
+}
+function groupBadges(g) {
+  const seen = (e) => !e.hidden, c = $(".gcnt", g);
+  const al = $$(".nsub .cnt.warn, .nsub .cnt.bad", g).filter(seen), n = al.reduce((a, e) => a + (parseInt(e.textContent.replace(/,/g, "")) || 1), 0);
+  if (c.textContent !== String(n)) c.textContent = n;
+  c.hidden = !n; c.classList.toggle("bad", al.some((e) => e.classList.contains("bad"))); c.classList.toggle("warn", !al.some((e) => e.classList.contains("bad")));
+  $(".gdot", g).hidden = !$$(".nsub .dotbadge", g).some(seen);
+  g.classList.toggle("has", $$(".nsub .nav.on", g).length > 0);
+}
+$$(".ng").forEach((g) => {
+  $(".nsub", g).inert = true;
+  $(".nhd", g).addEventListener("click", () => openGroup(g.dataset.g, true));
+  new MutationObserver(() => groupBadges(g)).observe($(".nsub", g), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden", "class"] });
+});
+try { openGroup(localStorage.getItem("navGroup")); } catch { /* مش مهم */ }
 $$(".nav[data-go]").forEach((b) => b.addEventListener("click", () => go(b.dataset.go, b.dataset.go === "soon" ? b : null)));
 
 const mq = matchMedia("(prefers-color-scheme: light)");

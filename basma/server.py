@@ -11,7 +11,7 @@ from collections import OrderedDict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from . import camwatch, game, guard, maint, nettest, perf, pup, shellmenu, shred, tray as traymod, weekly
+from . import backup, camwatch, changes, game, guard, lan, maint, netmon, nettest, perf, pup, pwned, ransom, shellmenu, shred, tray as traymod, usbguard, weekly
 import threading
 from . import vault as vaultmod
 from .elevate import run_admin_ps
@@ -20,7 +20,7 @@ from .engine import ALL_CATS, EXT_TO_CAT, Scanner, ToolsJob, norm
 from .store import Store, data_dir
 
 APP_NAME = "بصمة"
-VERSION = "1.3.1"
+VERSION = "1.4.0"
 UI_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui")
 
 STORE = Store()
@@ -116,6 +116,12 @@ WEEKLY = weekly.Weekly(STORE, notify, _collect)
 NET = nettest.NetTest(STORE)
 CAM = camwatch.CamWatch(STORE, notify)
 VAULT = vaultmod.Vault(STORE, notify)
+NETMON = netmon.NetMon(STORE)
+LAN = lan.Lan(STORE, notify)
+USB = usbguard.UsbGuard(STORE, notify)
+RANSOM = ransom.Ransom(STORE)
+CHANGES = changes.Changes()
+BACKUP = backup.Backup(STORE, notify)
 THUMBS = OrderedDict()
 
 
@@ -291,7 +297,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"status": APPS.get(), "items": APPS.get_items(), "task": APPS.task})
         if p == "/api/appicon":
             key = q.get("id", [""])[0]
-            data = APPS.icons.get(key) or STARTUP.icons.get(key) or CAM.icons.get(key)
+            data = APPS.icons.get(key) or STARTUP.icons.get(key) or CAM.icons.get(key) or NETMON.icons.get(key)
             if not data:
                 return self._json({"error": "not found"}, 404)
             return self._send(200, data, "image/png", {"Cache-Control": "max-age=86400"})
@@ -313,6 +319,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(GAME.state())
         if p == "/api/net":
             return self._json(NET.state())
+        if p in SUITE_GET:
+            r = _suite(lambda b: SUITE_GET[p]())({})
+            return self._json(*r) if isinstance(r, tuple) else self._json(r)
         if p == "/api/cam":
             return self._json(CAM.state())
         if p == "/api/vault":
@@ -1220,6 +1229,41 @@ def _vault(fn, auth=True):
     return run
 
 
+def _noret(_r):
+    return None
+
+
+def _suite(fn):
+    """إضافات 1.4: الأخطاء المتوقعة برسالتها، وغيرها برسالة عامة."""
+    def run(b):
+        try:
+            r = fn(b)
+            return r if isinstance(r, dict) else {"ok": True}
+        except (backup.BackupError, ValueError, RuntimeError, PermissionError, TimeoutError) as e:
+            return {"error": str(e) or "تعذّر تنفيذ الإجراء"}, 400
+        except OSError as e:
+            return {"error": "تعذّر تنفيذ الإجراء: " + backup.why(e).replace("تعذّر النسخ", "خطأ من ويندوز")}, 500
+    return run
+
+
+SUITE_GET = {"/api/conn": lambda: NETMON.state(), "/api/lan": lambda: LAN.state(), "/api/usb": lambda: USB.state(),
+             "/api/ransom": lambda: RANSOM.state(), "/api/changes": lambda: CHANGES.state(), "/api/backup": lambda: BACKUP.state()}
+
+
+def r_usb_set(b):
+    STORE.save_settings({"usb_guard": bool(b.get("on"))})
+    USB.ensure()
+
+
+def r_pick_exe(b):
+    w = WINDOW["w"]
+    if w is None:
+        return {"error": "يُرجى إدخال المسار يدوياً", "manual": True}, 400
+    import webview
+    res = w.create_file_dialog(webview.OPEN_DIALOG, file_types=("البرامج (*.exe)",))
+    return {"path": res[0] if res else None}
+
+
 def _strs(b, k):
     return [x for x in (b.get(k) or []) if isinstance(x, str) and x.strip()]
 
@@ -1272,6 +1316,32 @@ ROUTES = {
     "/api/net/start": r_net_start,
     "/api/net/cancel": lambda b: (NET.cancel(), {"ok": True})[-1],
     "/api/net/fix": r_net_fix,
+    "/api/conn/block": _suite(lambda b: NETMON.block(str(b.get("path") or ""), bool(b.get("on")))),
+    "/api/lan/scan": _suite(lambda b: LAN.start()),
+    "/api/lan/label": _suite(lambda b: LAN.label(str(b.get("mac")), b.get("name"), b.get("known"), bool(b.get("forget")))),
+    "/api/lan/watch": _suite(lambda b: LAN.watch(bool(b.get("on")))),
+    "/api/usb/set": _suite(r_usb_set),
+    "/api/usb/scan": _suite(lambda b: threading.Thread(target=USB.check, args=(str(b.get("id")), False, bool(b.get("full"))), daemon=True).start()),
+    "/api/usb/stop": _suite(lambda b: USB.stop(str(b.get("id")))),
+    "/api/usb/unhide": _suite(lambda b: USB.unhide(str(b.get("id")), _strs(b, "paths"))),
+    "/api/usb/quarantine": _suite(lambda b: USB.quarantine(str(b.get("id")), _strs(b, "paths"))),
+    "/api/usb/q": _suite(lambda b: USB.q_do(str(b.get("id")), bool(b.get("restore")))),
+    "/api/ransom/refresh": _suite(lambda b: RANSOM.refresh(True)),
+    "/api/ransom/do": _suite(lambda b: RANSOM.do(str(b.get("act")), b.get("path"))),
+    "/api/pwned": _suite(lambda b: pwned.check(b.get("pw"))),
+    "/api/changes/take": _suite(lambda b: CHANGES.start()),
+    "/api/changes/view": _suite(lambda b: CHANGES.state(int(b.get("days") or 7))),
+    "/api/backup/add": _suite(lambda b: BACKUP.add_folder(b.get("path"))),
+    "/api/backup/remove": _suite(lambda b: BACKUP.remove_folder(str(b.get("path")))),
+    "/api/backup/dest": _suite(lambda b: {"path": BACKUP.set_dest(b.get("path"))}),
+    "/api/backup/forget": _suite(lambda b: BACKUP.forget()),
+    "/api/backup/opts": _suite(lambda b: BACKUP.opts(b)),
+    "/api/backup/run": _suite(lambda b: _noret(BACKUP.run())),
+    "/api/backup/approve": _suite(lambda b: _noret(BACKUP.approve(str(b.get("path"))))),
+    "/api/backup/cancel": _suite(lambda b: BACKUP.cancel()),
+    "/api/backup/search": _suite(lambda b: BACKUP.search(b.get("q"))),
+    "/api/backup/restore": _suite(lambda b: _noret(BACKUP.restore(b.get("at"), b.get("rel"), b.get("folder")))),
+    "/api/pick_exe": r_pick_exe,
     "/api/cam/set": r_cam_set,
     "/api/cam/settings": r_cam_settings,
     "/api/cam/check": r_cam_check,

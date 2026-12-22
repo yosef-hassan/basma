@@ -19,44 +19,88 @@
         <g fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"><path d="M36 74V60a24 24 0 0 1 48 0v8"/><path d="M42 86V60a18 18 0 0 1 36 0v18"/><path d="M48 92V60a12 12 0 0 1 24 0v26"/><path d="M54 90V60a6 6 0 0 1 12 0v22"/><path d="M60 62v34"/></g></svg>
       <div><b>بصمة</b><span>درعك الذكي.. ببصمتك</span></div>
     </div>
-    <div class="navs">
+    <div class="navs" id="navs">
       <button class="nav" data-go="dash" style="--h:#7c5cff"><span class="t"><span data-icon="gauge"></span></span><span class="l">حالة جهازك</span><span class="cnt" id="cntDash" hidden></span></button>
-      <button class="nav" data-go="health" style="--h:#ff5d8f"><span class="t"><span data-icon="heart"></span></span><span class="l">صحة الجهاز</span><span class="cnt warn" id="cntHealth" hidden></span></button>
-      <button class="nav" data-go="perf" style="--h:#7c5cff"><span class="t"><span data-icon="activity"></span></span><span class="l">الأداء</span></button>
-      <button class="nav" data-go="power" style="--h:#34e3a1"><span class="t"><span data-icon="battery"></span></span><span class="l">البطارية والحرارة</span><span class="cnt bad" id="cntPower" hidden></span></button>
-      <button class="nav" data-go="repair" style="--h:#ff5d8f"><span class="t"><span data-icon="wrench"></span></span><span class="l">إصلاح النظام</span><span class="dotbadge busy" id="repairDot" hidden></span></button>
-      <button class="nav" data-go="net" style="--h:#22d3ee"><span class="t"><span data-icon="globe"></span></span><span class="l">فحص الإنترنت</span><span class="dotbadge busy" id="netDot" hidden></span></button>
-
-      <div class="grp">تنظيف</div>
-      <button class="nav" data-go="temp" style="--h:#22d3ee"><span class="t"><span data-icon="sparkles"></span></span><span class="l">ملفات مؤقتة</span><span class="cnt" id="cntTemp" hidden></span></button>
-      <button class="nav" data-go="home" style="--h:#22d3ee"><span class="t"><span data-icon="copy"></span></span><span class="l">ملفات مكررة</span><span class="dotbadge busy" id="scanDot" hidden></span><span class="cnt" id="cntDups" hidden></span></button>
-      <button class="nav" data-go="sysfiles" style="--h:#22d3ee"><span class="t"><span data-icon="db"></span></span><span class="l">ملفات النظام</span><span class="cnt" id="cntSys" hidden></span></button>
-      <button class="nav" data-go="privacy" style="--h:#22d3ee"><span class="t"><span data-icon="lock"></span></span><span class="l">الخصوصية</span><span class="cnt" id="cntPriv" hidden></span></button>
-
-      <div class="grp">مساحة</div>
-      <button class="nav" data-go="space" style="--h:#ffb547"><span class="t"><span data-icon="pie"></span></span><span class="l">محلل المساحة</span></button>
-      <button class="nav" data-go="tools" style="--h:#ffb547"><span class="t"><span data-icon="bigfile"></span></span><span class="l">ملفات كبيرة</span></button>
-      <button class="nav" data-go="compress" style="--h:#ffb547"><span class="t"><span data-icon="compress"></span></span><span class="l">الضاغط</span><span class="dotbadge busy" id="compDot" hidden></span></button>
-      <button class="nav" data-go="organize" style="--h:#ffb547"><span class="t"><span data-icon="organize"></span></span><span class="l">منظم الملفات</span></button>
-
-      <div class="grp">برامج</div>
-      <button class="nav" data-go="apps" style="--h:#34e3a1"><span class="t"><span data-icon="apps"></span></span><span class="l">البرامج المثبتة</span><span class="cnt" id="cntApps" hidden></span></button>
-      <button class="nav" data-go="pup" style="--h:#34e3a1"><span class="t"><span data-icon="ban"></span></span><span class="l">برامج غير مرغوبة</span><span class="cnt bad" id="cntPup" hidden></span></button>
-      <button class="nav" data-go="startup" style="--h:#34e3a1"><span class="t"><span data-icon="rocket"></span></span><span class="l">بدء التشغيل</span><span class="cnt" id="cntStart" hidden></span></button>
-      <button class="nav" data-go="swup" style="--h:#34e3a1"><span class="t"><span data-icon="refresh"></span></span><span class="l">تحديثات البرامج</span><span class="cnt" id="cntSwup" hidden></span><span class="dotbadge" id="swupDot" hidden></span></button>
-
-      <div class="grp">أمان</div>
-      <button class="nav" data-go="security" style="--h:#a78bfa"><span class="t"><span data-icon="shield"></span></span><span class="l">الأمان</span><span class="cnt bad" id="cntSec" hidden></span><span class="dotbadge" id="secDot" hidden></span></button>
-      <button class="nav" data-go="dlguard" style="--h:#a78bfa"><span class="t"><span data-icon="dlshield"></span></span><span class="l">حماية التنزيلات</span></button>
-      <button class="nav" data-go="shred" style="--h:#a78bfa"><span class="t"><span data-icon="shred"></span></span><span class="l">الحذف النهائي</span><span class="dotbadge busy" id="shredDot" hidden></span></button>
-      <button class="nav" data-go="camera" style="--h:#a78bfa"><span class="t"><span data-icon="camera"></span></span><span class="l">الكاميرا والميكروفون</span></button>
-      <button class="nav" data-go="vault" style="--h:#a78bfa"><span class="t"><span data-icon="lock"></span></span><span class="l">خزنة الملفات</span><span class="dotbadge" id="vaultDot" title="الخزنة مفتوحة" hidden></span></button>
+      <div class="ng" data-g="device">
+        <button class="nav nhd" aria-expanded="false" aria-controls="ng-device" style="--h:#7c5cff"><span class="t"><span data-icon="screen"></span></span><span class="l">الجهاز</span><span class="dotbadge busy gdot" hidden></span><span class="cnt gcnt" hidden></span><span class="chev"><span data-icon="chev" data-size="sm"></span></span></button>
+        <div class="nsub" id="ng-device"><div>
+          <button class="nav" data-go="health" style="--h:#7c5cff"><span class="t"><span data-icon="heart"></span></span><span class="l">صحة الجهاز</span><span class="cnt warn" id="cntHealth" hidden></span></button>
+          <button class="nav" data-go="perf" style="--h:#7c5cff"><span class="t"><span data-icon="activity"></span></span><span class="l">الأداء</span></button>
+          <button class="nav" data-go="power" style="--h:#7c5cff"><span class="t"><span data-icon="battery"></span></span><span class="l">البطارية والحرارة</span><span class="cnt bad" id="cntPower" hidden></span></button>
+          <button class="nav" data-go="repair" style="--h:#7c5cff"><span class="t"><span data-icon="wrench"></span></span><span class="l">إصلاح النظام</span><span class="dotbadge busy" id="repairDot" hidden></span></button>
+          <button class="nav" data-go="changes" style="--h:#7c5cff"><span class="t"><span data-icon="diff"></span></span><span class="l">ما الذي تغيّر</span></button>
+        </div></div>
+      </div>
+      <div class="ng" data-g="clean">
+        <button class="nav nhd" aria-expanded="false" aria-controls="ng-clean" style="--h:#22d3ee"><span class="t"><span data-icon="sparkles"></span></span><span class="l">التنظيف</span><span class="dotbadge busy gdot" hidden></span><span class="cnt gcnt" hidden></span><span class="chev"><span data-icon="chev" data-size="sm"></span></span></button>
+        <div class="nsub" id="ng-clean"><div>
+          <button class="nav" data-go="temp" style="--h:#22d3ee"><span class="t"><span data-icon="sparkles"></span></span><span class="l">ملفات مؤقتة</span><span class="cnt" id="cntTemp" hidden></span></button>
+          <button class="nav" data-go="home" style="--h:#22d3ee"><span class="t"><span data-icon="copy"></span></span><span class="l">ملفات مكررة</span><span class="dotbadge busy" id="scanDot" hidden></span><span class="cnt" id="cntDups" hidden></span></button>
+          <button class="nav" data-go="sysfiles" style="--h:#22d3ee"><span class="t"><span data-icon="db"></span></span><span class="l">ملفات النظام</span><span class="cnt" id="cntSys" hidden></span></button>
+        </div></div>
+      </div>
+      <div class="ng" data-g="space">
+        <button class="nav nhd" aria-expanded="false" aria-controls="ng-space" style="--h:#ffb547"><span class="t"><span data-icon="pie"></span></span><span class="l">المساحة</span><span class="dotbadge busy gdot" hidden></span><span class="cnt gcnt" hidden></span><span class="chev"><span data-icon="chev" data-size="sm"></span></span></button>
+        <div class="nsub" id="ng-space"><div>
+          <button class="nav" data-go="space" style="--h:#ffb547"><span class="t"><span data-icon="pie"></span></span><span class="l">محلل المساحة</span></button>
+          <button class="nav" data-go="tools" style="--h:#ffb547"><span class="t"><span data-icon="bigfile"></span></span><span class="l">ملفات كبيرة</span></button>
+          <button class="nav" data-go="compress" style="--h:#ffb547"><span class="t"><span data-icon="compress"></span></span><span class="l">الضاغط</span><span class="dotbadge busy" id="compDot" hidden></span></button>
+          <button class="nav" data-go="organize" style="--h:#ffb547"><span class="t"><span data-icon="organize"></span></span><span class="l">منظم الملفات</span></button>
+        </div></div>
+      </div>
+      <div class="ng" data-g="apps">
+        <button class="nav nhd" aria-expanded="false" aria-controls="ng-apps" style="--h:#34e3a1"><span class="t"><span data-icon="apps"></span></span><span class="l">البرامج</span><span class="dotbadge busy gdot" hidden></span><span class="cnt gcnt" hidden></span><span class="chev"><span data-icon="chev" data-size="sm"></span></span></button>
+        <div class="nsub" id="ng-apps"><div>
+          <button class="nav" data-go="apps" style="--h:#34e3a1"><span class="t"><span data-icon="apps"></span></span><span class="l">البرامج المثبتة</span><span class="cnt" id="cntApps" hidden></span></button>
+          <button class="nav" data-go="pup" style="--h:#34e3a1"><span class="t"><span data-icon="ban"></span></span><span class="l">برامج غير مرغوبة</span><span class="cnt bad" id="cntPup" hidden></span></button>
+          <button class="nav" data-go="startup" style="--h:#34e3a1"><span class="t"><span data-icon="rocket"></span></span><span class="l">بدء التشغيل</span><span class="cnt" id="cntStart" hidden></span></button>
+          <button class="nav" data-go="swup" style="--h:#34e3a1"><span class="t"><span data-icon="refresh"></span></span><span class="l">تحديثات البرامج</span><span class="cnt" id="cntSwup" hidden></span><span class="dotbadge" id="swupDot" hidden></span></button>
+        </div></div>
+      </div>
+      <div class="ng" data-g="net">
+        <button class="nav nhd" aria-expanded="false" aria-controls="ng-net" style="--h:#22d3ee"><span class="t"><span data-icon="globe"></span></span><span class="l">الشبكة</span><span class="dotbadge busy gdot" hidden></span><span class="cnt gcnt" hidden></span><span class="chev"><span data-icon="chev" data-size="sm"></span></span></button>
+        <div class="nsub" id="ng-net"><div>
+          <button class="nav" data-go="net" style="--h:#22d3ee"><span class="t"><span data-icon="globe"></span></span><span class="l">فحص الإنترنت</span><span class="dotbadge busy" id="netDot" hidden></span></button>
+          <button class="nav" data-go="conn" style="--h:#22d3ee"><span class="t"><span data-icon="conn"></span></span><span class="l">مراقب الاتصالات</span></button>
+          <button class="nav" data-go="lan" style="--h:#22d3ee"><span class="t"><span data-icon="lan"></span></span><span class="l">الأجهزة على الشبكة</span><span class="cnt warn" id="cntLan" hidden></span></button>
+        </div></div>
+      </div>
+      <div class="ng" data-g="guard">
+        <button class="nav nhd" aria-expanded="false" aria-controls="ng-guard" style="--h:#a78bfa"><span class="t"><span data-icon="shield"></span></span><span class="l">الحماية</span><span class="dotbadge busy gdot" hidden></span><span class="cnt gcnt" hidden></span><span class="chev"><span data-icon="chev" data-size="sm"></span></span></button>
+        <div class="nsub" id="ng-guard"><div>
+          <button class="nav" data-go="security" style="--h:#a78bfa"><span class="t"><span data-icon="shield"></span></span><span class="l">الأمان</span><span class="cnt bad" id="cntSec" hidden></span><span class="dotbadge" id="secDot" hidden></span></button>
+          <button class="nav" data-go="dlguard" style="--h:#a78bfa"><span class="t"><span data-icon="dlshield"></span></span><span class="l">حماية التنزيلات</span></button>
+          <button class="nav" data-go="usb" style="--h:#a78bfa"><span class="t"><span data-icon="usb"></span></span><span class="l">الذواكر الخارجية</span><span class="cnt bad" id="cntUsb" hidden></span></button>
+          <button class="nav" data-go="ransom" style="--h:#a78bfa"><span class="t"><span data-icon="umbrella"></span></span><span class="l">درع الفدية</span></button>
+        </div></div>
+      </div>
+      <div class="ng" data-g="priv">
+        <button class="nav nhd" aria-expanded="false" aria-controls="ng-priv" style="--h:#ff5d8f"><span class="t"><span data-icon="lock"></span></span><span class="l">الخصوصية</span><span class="dotbadge busy gdot" hidden></span><span class="cnt gcnt" hidden></span><span class="chev"><span data-icon="chev" data-size="sm"></span></span></button>
+        <div class="nsub" id="ng-priv"><div>
+          <button class="nav" data-go="privacy" style="--h:#ff5d8f"><span class="t"><span data-icon="eye"></span></span><span class="l">آثار النشاط</span><span class="cnt" id="cntPriv" hidden></span></button>
+          <button class="nav" data-go="camera" style="--h:#ff5d8f"><span class="t"><span data-icon="camera"></span></span><span class="l">الكاميرا والميكروفون</span></button>
+          <button class="nav" data-go="vault" style="--h:#ff5d8f"><span class="t"><span data-icon="lock"></span></span><span class="l">خزنة الملفات</span><span class="dotbadge" id="vaultDot" title="الخزنة مفتوحة" hidden></span></button>
+          <button class="nav" data-go="pwned" style="--h:#ff5d8f"><span class="t"><span data-icon="key"></span></span><span class="l">كلمات المرور المسرّبة</span></button>
+          <button class="nav" data-go="shred" style="--h:#ff5d8f"><span class="t"><span data-icon="shred"></span></span><span class="l">الحذف النهائي</span><span class="dotbadge busy" id="shredDot" hidden></span></button>
+        </div></div>
+      </div>
+      <div class="ng" data-g="back">
+        <button class="nav nhd" aria-expanded="false" aria-controls="ng-back" style="--h:#ffb547"><span class="t"><span data-icon="history"></span></span><span class="l">النسخ والاستعادة</span><span class="dotbadge busy gdot" hidden></span><span class="cnt gcnt" hidden></span><span class="chev"><span data-icon="chev" data-size="sm"></span></span></button>
+        <div class="nsub" id="ng-back"><div>
+          <button class="nav" data-go="backup" style="--h:#ffb547"><span class="t"><span data-icon="backup"></span></span><span class="l">النسخ الاحتياطي</span><span class="cnt warn" id="cntBackup" hidden></span><span class="dotbadge busy" id="backupDot" hidden></span></button>
+          <button class="nav" data-go="restore" style="--h:#ffb547"><span class="t"><span data-icon="undo"></span></span><span class="l">نقاط الاستعادة</span></button>
+          <button class="nav" data-go="history" style="--h:#ffb547"><span class="t"><span data-icon="history"></span></span><span class="l">السجل</span></button>
+        </div></div>
+      </div>
+      <div class="ng" data-g="auto">
+        <button class="nav nhd" aria-expanded="false" aria-controls="ng-auto" style="--h:#8a8fb0"><span class="t"><span data-icon="calendar"></span></span><span class="l">المهام التلقائية</span><span class="dotbadge busy gdot" hidden></span><span class="cnt gcnt" hidden></span><span class="chev"><span data-icon="chev" data-size="sm"></span></span></button>
+        <div class="nsub" id="ng-auto"><div>
+          <button class="nav" data-go="game" style="--h:#8a8fb0"><span class="t"><span data-icon="gamepad"></span></span><span class="l">وضع الألعاب</span><span class="dotbadge on" id="gameDot" hidden></span></button>
+          <button class="nav" data-go="schedule" style="--h:#8a8fb0"><span class="t"><span data-icon="calendar"></span></span><span class="l">التنظيف المجدول</span><span class="cnt" id="cntSched" hidden></span></button>
+        </div></div>
+      </div>
     </div>
     <div class="navs bottom">
-      <button class="nav" data-go="game" style="--h:#8a8fb0"><span class="t"><span data-icon="gamepad"></span></span><span class="l">وضع الألعاب</span><span class="dotbadge on" id="gameDot" hidden></span></button>
-      <button class="nav" data-go="restore" style="--h:#8a8fb0"><span class="t"><span data-icon="undo"></span></span><span class="l">نقاط الاستعادة</span></button>
-      <button class="nav" data-go="schedule" style="--h:#8a8fb0"><span class="t"><span data-icon="calendar"></span></span><span class="l">التنظيف المجدول</span><span class="cnt" id="cntSched" hidden></span></button>
-      <button class="nav" data-go="history" style="--h:#8a8fb0"><span class="t"><span data-icon="history"></span></span><span class="l">السجل</span></button>
       <button class="nav" data-go="settings" style="--h:#8a8fb0"><span class="t"><span data-icon="settings"></span></span><span class="l">الإعدادات</span></button>
     </div>
   </nav>
@@ -266,7 +310,7 @@
 
     <!-- ================= الخصوصية ================= -->
     <section class="screen" id="privacy">
-      <div class="top"><div><h1>الخصوصية</h1><div class="sub">مسح آثار نشاطك على الجهاز، والتحكم في البيانات التي يجمعها ويندوز عنك</div></div>
+      <div class="top"><div><h1>آثار النشاط</h1><div class="sub">مسح آثار نشاطك على الجهاز، والتحكم في البيانات التي يجمعها ويندوز عنك</div></div>
         <div class="row" style="margin-right:auto">
           <button class="btn ghost sm" id="prRe"><span data-icon="refresh" data-size="sm"></span> إعادة الفحص</button>
           <button class="btn" id="prClean" disabled><span data-icon="sparkles" data-size="sm"></span> <span id="prCleanLbl">مسح المحدد</span></button></div></div>
@@ -317,6 +361,42 @@
     <section class="screen" id="camera">
       <div class="top"><div><h1>الكاميرا والميكروفون</h1><div class="sub">البرامج التي استخدمتهما على هذا الجهاز، ومتى استخدمتهما</div></div></div>
       <div id="camBody"></div>
+    </section>
+
+    <!-- ================= إضافات 1.4 ================= -->
+    <section class="screen" id="conn">
+      <div class="top"><div><h1>مراقب الاتصالات</h1><div class="sub">البرامج المتصلة بالإنترنت الآن، وما استهلكته، ومنع أي منها</div></div></div>
+      <div id="connBody"></div>
+    </section>
+
+    <section class="screen" id="lan">
+      <div class="top"><div><h1>الأجهزة على الشبكة</h1><div class="sub">الأجهزة المتصلة بالراوتر نفسه</div></div><div class="row" style="margin-right:auto"><button class="btn sm" id="lanGo">فحص الشبكة</button></div></div>
+      <div id="lanBody"></div>
+    </section>
+
+    <section class="screen" id="usb">
+      <div class="top"><div><h1>الذواكر الخارجية</h1><div class="sub">فحص كل ذاكرة عند توصيلها، وإظهار الملفات التي أخفتها البرامج الضارة</div></div></div>
+      <div id="usbBody"></div>
+    </section>
+
+    <section class="screen" id="ransom">
+      <div class="top"><div><h1>درع الفدية</h1><div class="sub">منع البرامج غير الموثوقة من تعديل ملفاتك، عبر حماية المجلدات في Microsoft Defender</div></div></div>
+      <div id="ransomBody"></div>
+    </section>
+
+    <section class="screen" id="pwned">
+      <div class="top"><div><h1>كلمات المرور المسرّبة</h1><div class="sub">تحقق من ظهور كلمة مرور في تسريب معروف</div></div></div>
+      <div id="pwnedBody"></div>
+    </section>
+
+    <section class="screen" id="changes">
+      <div class="top"><div><h1>ما الذي تغيّر</h1><div class="sub">مقارنة البرامج وبدء التشغيل والمساحة بلقطة سابقة</div></div><div class="row" style="margin-right:auto"><button class="btn ghost sm" id="chGo">أخذ لقطة الآن</button></div></div>
+      <div id="changesBody"></div>
+    </section>
+
+    <section class="screen" id="backup">
+      <div class="top"><div><h1>النسخ الاحتياطي</h1><div class="sub">نسخ مجلداتك المهمة إلى قرص آخر، مع الاحتفاظ بالنسخ السابقة</div></div><div class="row" style="margin-right:auto"><button class="btn sm" id="bkGo" hidden>نسخ الآن</button></div></div>
+      <div id="backupBody"></div>
     </section>
 
     <!-- ================= خزنة الملفات ================= -->
@@ -402,5 +482,6 @@
 <script src="/ui/maint.js"></script>
 <script src="/ui/extras.js"></script>
 <script src="/ui/guardian.js"></script>
+<script src="/ui/suite.js"></script>
 </body>
 </html>

@@ -2,7 +2,7 @@
 ; البناء: python packaging/build.py  (بيمرر AppVersion)
 
 #ifndef AppVersion
-  #define AppVersion "1.3.1"
+  #define AppVersion "1.4.0"
 #endif
 #define AppName "بصمة"
 #define AppExe "Basma.exe"
@@ -90,6 +90,7 @@ Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: IsRelaunch
 
 [UninstallRun]
 Filename: "{app}\{#AppExe}"; Parameters: "--unregister"; Flags: runhidden; RunOnceId: "DelShell"
+Filename: "powershell.exe"; Parameters: "-NoProfile -Command ""Remove-NetFirewallRule -Group Basma -ErrorAction SilentlyContinue"""; Flags: runhidden; RunOnceId: "DelFw"
 Filename: "schtasks.exe"; Parameters: "/Delete /TN ""Basma Scheduled Clean"" /F"; Flags: runhidden; RunOnceId: "DelTask"
 Filename: "reg.exe"; Parameters: "delete ""HKCU\Software\Microsoft\Windows\CurrentVersion\Run"" /v Basma /f"; Flags: runhidden; RunOnceId: "DelRun"
 

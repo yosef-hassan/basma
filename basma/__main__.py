@@ -74,6 +74,10 @@ def main():
     server.WEEKLY.ensure()
     server.CAM.ensure()
     server.VAULT.start()
+    server.USB.ensure()
+    server.LAN.ensure()
+    server.BACKUP.ensure()
+    server.CHANGES.ensure()
     # ملفات التحديثات اللي انثبتت ما عاد إلها لزوم
     threading.Timer(10.0, server.UPDATER.cleanup).start()
     if server.STORE.settings().get("auto_update", True):
@@ -91,6 +95,7 @@ def main():
 
     def shutdown():
         server.VAULT.lock_now("exit")
+        server.BACKUP.cancel()
         if server.GAME.active():
             server.GAME.stop()  # بنرجّع إعدادات الطاقة والإشعارات والبرامج
         server.SCANNER.cancel()

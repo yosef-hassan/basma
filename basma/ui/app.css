@@ -554,3 +554,23 @@ select.sel { padding:6px 10px; font-size:12.5px; color:var(--text) }
 .vtpath button { background:none; border:none; cursor:pointer; padding:5px 8px; border-radius:8px; font-weight:600; color:var(--text) } .vtpath button:hover { background:var(--panel2) }
 .vtsel { display:flex; align-items:center; gap:8px; padding:9px 14px; margin-bottom:12px } .vtname { cursor:pointer }
 .vtrow .cbx { position:static; cursor:pointer; flex:none }
+
+/* ---------- القائمة بالعناوين */
+#navs { gap:3px }
+.nhd .l { font-weight:600; color:var(--text) }
+.chev { color:var(--mut); display:grid; place-items:center; transition:transform .2s } .ng.open .chev { transform:rotate(-90deg) }
+.nsub { display:grid; grid-template-rows:0fr; transition:grid-template-rows .22s ease; visibility:hidden } .nsub > div { overflow:hidden; min-height:0; display:flex; flex-direction:column; gap:1px; padding-right:16px }
+.ng.open .nsub { grid-template-rows:1fr; visibility:visible } .ng.open { padding-bottom:4px }
+.nsub .nav { padding:5px 8px } .nsub .nav .t { width:25px; height:25px; border-radius:8px } .nsub .nav .t svg.i { width:14px; height:14px }
+.nsub .nav.on::after { right:-5px }
+.ng.has:not(.open) .nhd { background:linear-gradient(135deg,rgba(124,92,255,.2),rgba(34,211,238,.07)) }
+.ng.open .gcnt, .ng.open .gdot { display:none }
+.nav:focus-visible { outline:2px solid var(--a1); outline-offset:-2px }
+.nav .cnt.bad { background:rgba(255,93,115,.16); color:#ff8fa0 } [data-theme="light"] .nav .cnt.bad { background:rgba(212,47,72,.13); color:#b8253c }
+@media (prefers-reduced-motion:reduce) { .nsub, .chev { transition:none } }
+
+/* ---------- إضافات 1.4 */
+.suhead { display:flex; align-items:center; gap:12px; padding:14px 18px; border-bottom:1px solid var(--line) } .suhead b { display:block }
+.pwbox { padding:22px; max-width:640px } .pwbox .row { flex-wrap:nowrap } .pwbox .input { flex:1; min-width:0 }
+.pwres { margin:16px 0 0 } .subl .setrow { padding:12px 18px } .subl .minw { min-width:0 } .subl .minw .small { display:block }
+.neg { color:var(--red) } .pos { color:var(--green) }
