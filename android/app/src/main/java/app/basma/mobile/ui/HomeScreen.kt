@@ -23,7 +23,9 @@ import app.basma.mobile.data.*
 import java.util.Locale
 
 @Composable
-fun HomeScreen(h: Health?, scan: Scan?, open: (Page) -> Unit) = Screen("بصمة") {
+fun HomeScreen(h: Health?, scan: Scan?, open: (Page) -> Unit) = Screen("بصمة", action = {
+    Box(Modifier.size(48.dp).tap { open(Page.SETTINGS) }, Alignment.Center) { Ic("settings", desc = "الإعدادات") }
+}) {
     if (h == null || scan == null) { loading("جارٍ فحص الجوال"); return@Screen }
     val issues = healthIssues(h, scan.high.size)
     val score = healthScore(issues)

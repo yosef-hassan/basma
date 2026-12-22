@@ -8,10 +8,17 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -26,10 +33,15 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -118,12 +130,13 @@ fun Chip(text: String, on: Boolean, icon: String? = null, onClick: () -> Unit) {
 }
 
 @Composable
-fun Screen(title: String, onBack: (() -> Unit)? = null, content: LazyListScope.() -> Unit) = Column(Modifier.fillMaxSize()) {
+fun Screen(title: String, onBack: (() -> Unit)? = null, action: @Composable () -> Unit = {}, content: LazyListScope.() -> Unit) = Column(Modifier.fillMaxSize()) {
     Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (onBack != null) Box(
             Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onBack), Alignment.Center,
         ) { Ic("back", desc = "رجوع") } else Spacer(Modifier.width(8.dp))
-        Text(title, Modifier.semantics { heading() }, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+        Text(title, Modifier.weight(1f).semantics { heading() }, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        action()
     }
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -154,4 +167,46 @@ fun AppIcon(pkg: String?, fallback: String = "settings") {
     val b = bmp
     if (b != null) Image(b, null, Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)))
     else Tile(if (pkg == null) fallback else "apps")
+}
+
+fun Modifier.tap(onClick: () -> Unit) = clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onClick)
+
+@Composable
+fun Switch(text: String, on: Boolean, set: (Boolean) -> Unit) {
+    val c = LocalColors.current
+    Row(
+        Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = set),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, Modifier.weight(1f), fontWeight = FontWeight.Medium)
+        androidx.compose.material3.Switch(on, null, colors = SwitchDefaults.colors(checkedTrackColor = c.button, checkedThumbColor = Color.White, uncheckedTrackColor = c.track, uncheckedThumbColor = c.mut, uncheckedBorderColor = c.mut))
+    }
+}
+
+@Composable
+fun Secret(value: String, label: String, onDone: () -> Unit, onChange: (String) -> Unit) {
+    val c = LocalColors.current
+    var show by remember { mutableStateOf(false) }
+    OutlinedTextField(
+        value, onChange, Modifier.fillMaxWidth(), singleLine = true, textStyle = LocalTextStyle.current,
+        label = { Text(label, color = c.mut) },
+        visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions { onDone() },
+        trailingIcon = { Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { show = !show }, Alignment.Center) { Ic(if (show) "hidden" else "eye", c.mut, desc = if (show) "إخفاء" else "إظهار") } },
+        shape = RoundedCornerShape(14.dp),
+        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = c.a1, unfocusedBorderColor = c.mut, focusedContainerColor = c.card, unfocusedContainerColor = c.card),
+    )
+}
+
+@Composable
+fun Ask(title: String, text: String, yes: String, cancel: () -> Unit, no: String = "إلغاء", ok: () -> Unit) = Dialog(cancel) {
+    Panel {
+        Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Mut(text, Modifier.padding(vertical = 10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Btn(yes, Modifier.weight(1f), onClick = ok)
+            Btn(no, Modifier.weight(1f), primary = false, onClick = cancel)
+        }
+    }
 }

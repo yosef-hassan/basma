@@ -10,15 +10,35 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import app.basma.mobile.data.Prefs
+import app.basma.mobile.data.Vault
 import app.basma.mobile.ui.App
 import app.basma.mobile.ui.BasmaTheme
+import app.basma.mobile.ui.Page
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        setContent { BasmaTheme { App() } }
+        Prefs.init(applicationContext)
+        Vault.init(applicationContext)
+        if (savedInstanceState == null) requested = pageOf(intent)
+        setContent { BasmaTheme { App(requested) { requested = null } } }
     }
+
+    private var requested by mutableStateOf<Page?>(null)
+    private fun pageOf(i: Intent?) = if (i?.getStringExtra("page") == "ALARM") Page.ALARM else null
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        requested = pageOf(intent)
+    }
+
+    override fun onStart() { super.onStart(); Vault.onForeground() }
+    override fun onStop() { super.onStop(); if (!isChangingConfigurations) Vault.onBackground() }
 }
 
 fun Context.openSettings(action: String, pkg: String? = null) {

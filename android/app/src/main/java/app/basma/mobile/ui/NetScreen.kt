@@ -63,6 +63,6 @@ private fun TotalCard(label: String, icon: String, bytes: Long, color: Color, mo
 @Composable
 fun AccessCard(text: String, grant: () -> Unit) = Panel {
     RowLine({ Tile("key") }, "إذن مطلوب", text)
-    Mut("سيفتح أندرويد صفحة الإعدادات. اختر «بصمة» ثم فعّل الإذن. لا يملك بصمة إذن الإنترنت، فتبقى المعلومات على جوالك.", Modifier.padding(vertical = 10.dp))
+    Mut("سيفتح أندرويد صفحة الإعدادات. اختر «بصمة» ثم فعّل الإذن. تبقى هذه المعلومات على جوالك.", Modifier.padding(vertical = 10.dp))
     Btn("فتح الإعدادات", Modifier.fillMaxWidth(), onClick = grant)
 }

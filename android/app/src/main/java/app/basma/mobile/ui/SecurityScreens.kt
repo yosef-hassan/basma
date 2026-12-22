@@ -35,14 +35,18 @@ fun SecurityScreen(scan: Scan?, open: (Page) -> Unit) = Screen("الأمان") {
             }
         }
     }
-    item { Head("في النسخة التجريبية القادمة") }
     item {
         val c = LocalColors.current
-        Panel {
-            listOf("bell" to "إنذار السرقة", "lock" to "خزنة الملفات", "shield" to "كلمات المرور المسرّبة").forEach { (i, t) ->
-                Row(Modifier.padding(vertical = 7.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Ic(i, c.mut); Mut(t) }
-            }
-        }
+        val on = AlarmService.state != AlarmState.OFF
+        Panel(onClick = { open(Page.ALARM) }) { RowLine({ Tile("bell") }, "إنذار السرقة", if (on) "يعمل" else "متوقف") { if (on) Badge("يعمل", c.green) else Ic("chev", c.mut) } }
+    }
+    item {
+        val c = LocalColors.current
+        Panel(onClick = { open(Page.VAULT) }) { RowLine({ Tile("lock") }, "خزنة الملفات", if (Vault.unlocked) "مفتوحة" else if (Vault.exists()) "مقفلة" else "شفّر صورك ومستنداتك") { Ic("chev", c.mut) } }
+    }
+    item {
+        val c = LocalColors.current
+        Panel(onClick = { open(Page.LEAKS) }) { RowLine({ Tile("shield") }, "كلمات المرور المسرّبة", "فحص كلمة مرور في التسريبات المعروفة") { Ic("chev", c.mut) } }
     }
 }
 
@@ -112,14 +116,5 @@ fun PermsScreen(scan: Scan?, back: () -> Unit, openApp: (String) -> Unit, grant:
             }
         }
         if (list.isNotEmpty()) item { Mut("اضغط على التطبيق لفتح إعداداته، ثم اختر «الأذونات» لإيقاف ما لا يحتاج إليه.", Modifier.padding(top = 6.dp)) }
-    }
-}
-
-@Composable
-fun CleanScreen() = Screen("التنظيف") {
-    item {
-        Panel {
-            RowLine({ Tile("trash") }, "قريبًا", "يصل التنظيف في النسخة التجريبية القادمة: الصور والفيديوهات المكررة والملفات الكبيرة.")
-        }
     }
 }

@@ -1,6 +1,7 @@
 package app.basma.mobile.ui
 
 import android.provider.Settings
+import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -19,13 +20,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import app.basma.mobile.BuildConfig
 import app.basma.mobile.data.*
 import app.basma.mobile.openSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 enum class Page(val tab: Tab) {
-    HOME(Tab.HOME), CLEAN(Tab.CLEAN), NET(Tab.NET), SECURITY(Tab.SECURITY), SPY(Tab.SECURITY), PERMS(Tab.SECURITY)
+    HOME(Tab.HOME), CLEAN(Tab.CLEAN), NET(Tab.NET), SECURITY(Tab.SECURITY), SPY(Tab.SECURITY), PERMS(Tab.SECURITY),
+    ALARM(Tab.SECURITY), VAULT(Tab.SECURITY), LEAKS(Tab.SECURITY), SETTINGS(Tab.HOME)
 }
 
 enum class Tab(val label: String, val icon: String) {
@@ -35,10 +38,11 @@ enum class Tab(val label: String, val icon: String) {
 private fun Tab.root() = Page.valueOf(name)
 
 @Composable
-fun App() {
+fun App(requested: Page?, onRequested: () -> Unit) {
     val ctx = LocalContext.current
     val c = LocalColors.current
     var page by rememberSaveable { mutableStateOf(Page.HOME) }
+    LaunchedEffect(requested) { if (requested != null) { page = requested; onRequested() } }
     var period by rememberSaveable { mutableStateOf(Period.TODAY) }
     var via by rememberSaveable { mutableStateOf(Via.ALL) }
     // الرجوع من إعدادات أندرويد يعيد القراءة، فتظهر الأذونات المعدّلة مباشرة
@@ -61,6 +65,12 @@ fun App() {
     val openApp = { pkg: String -> ctx.openSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg) }
     val grant = { ctx.openSettings(Settings.ACTION_USAGE_ACCESS_SETTINGS, ctx.packageName) }
     val back = { page = if (page == page.tab.root()) Page.HOME else page.tab.root() }
+    val secret = page == Page.VAULT || page == Page.LEAKS
+    // يمنع تصوير الشاشة وظهور المحتوى في قائمة التطبيقات الأخيرة
+    LaunchedEffect(secret) {
+        val w = (ctx as android.app.Activity).window
+        if (secret && !BuildConfig.DEBUG) w.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else w.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
     BackHandler(page != Page.HOME) { back() }
 
     Column(Modifier.fillMaxSize().background(c.bg).windowInsetsPadding(WindowInsets.safeDrawing)) {
@@ -69,10 +79,14 @@ fun App() {
             key(page) {
                 when (page) {
                     Page.HOME -> HomeScreen(health, scan) { page = it }
-                    Page.CLEAN -> CleanScreen()
+                    Page.CLEAN -> CleanScreen(tick)
                     Page.NET -> NetScreen(access, traffic, period, via, { if (it != period) { traffic = null; period = it } }, { if (it != via) { traffic = null; via = it } }, grant, openApp)
                     Page.SECURITY -> SecurityScreen(scan) { page = it }
                     Page.SPY -> SpyScreen(scan, back, openApp) { ctx.openSettings(it) }
+                    Page.ALARM -> AlarmScreen(back)
+                    Page.VAULT -> VaultScreen(back)
+                    Page.LEAKS -> LeaksScreen(back)
+                    Page.SETTINGS -> SettingsScreen(tick, back) { page = it }
                     Page.PERMS -> PermsScreen(scan, back, openApp, grant)
                 }
             }
