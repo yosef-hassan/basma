@@ -1,12 +1,11 @@
 # -*- coding: utf-8 -*-
 """مراقب الاتصالات: مين متصل بالإنترنت هلأ، قديش استهلك، ومنعه بجدار حماية ويندوز."""
-import asyncio
 import ctypes
-import datetime
 import hashlib
 import ipaddress
 import json
 import os
+import secrets
 import sys
 import threading
 import time
@@ -113,52 +112,13 @@ def firewall_on(root=winreg.HKEY_LOCAL_MACHINE, base=FW):
     return True
 
 
-_MTA = []
-
-
-def _keep_com():
-    """بدون هالسطر ويندوز بيفكّ مكتبات WinRT من الذاكرة لما خيط تاني يخلّص شغله مع COM، وبينهار البرنامج كله."""
-    if not _MTA:
-        c = ctypes.c_void_p()
-        ctypes.OleDLL("ole32").CoIncrementMTAUsage(ctypes.byref(c))
-        _MTA.append(c)
-
-
-async def _usage(hours):
-    from winrt.windows.networking.connectivity import NetworkInformation as N, NetworkUsageStates, TriStates
-    st = NetworkUsageStates(TriStates.DO_NOT_CARE, TriStates.DO_NOT_CARE)
-    now = datetime.datetime.now(datetime.timezone.utc)
-    out = {}
-
-    async def one(p):
-        return list(await p.get_attributed_network_usage_async(now - datetime.timedelta(hours=hours), now, st))
-    for rows in await asyncio.gather(*(one(p) for p in N.get_connection_profiles()), return_exceptions=True):
-        for x in rows if isinstance(rows, list) else ():
-            # المجموع بس: ويندوز بيرجّع التنزيل والرفع مقلوبين أحياناً
-            out[x.attribution_id] = out.get(x.attribution_id, 0) + x.bytes_received + x.bytes_sent
-    return out
-
-
-def usage(hours=24):
-    _keep_com()
-    dev, out = _devices(), {}
-    for k, v in asyncio.run(_usage(hours)).items():
-        if not k:
-            kk = "system"
-        elif "\\" in k:
-            kk = key_of(dos_path(k, dev))
-        else:
-            kk = k.lower()
-        out[kk] = out.get(kk, 0) + v
-    return out
-
-
 class NetMon:
     def __init__(self, store):
         self.store = store
         self.lock = threading.Lock()
         self.last = None
-        self.use, self.use_ts, self.use_err = {}, 0, False
+        self.port, self.token, self.seen, self.asked, self.err = 0, None, 0, 0, None
+        self.live_rate, self.buckets, self.saved = {}, None, 0
         self.icons, self.tried, self.sig = {}, set(), {}
         self.job = None
 
@@ -171,14 +131,87 @@ class NetMon:
         dt = now - old[0]
         return {"down": max(0, c.bytes_recv - old[1]) / dt, "up": max(0, c.bytes_sent - old[2]) / dt}
 
-    def _bg(self, exes):
-        """الأيقونات والتواقيع والاستهلاك: بالخلفية لأنها أبطأ."""
-        if time.time() - self.use_ts > 120:
+    # ------------------------------------------------------------ عدّاد التنزيل والرفع
+    def measuring(self):
+        return bool(self.token) and time.monotonic() - self.seen < 6
+
+    def meter(self, on):
+        from . import meter
+        if not on:
+            self.token = None  # العملية بتاخد «stop» بأول إرسال وبتسكّر
+            self.live_rate = {}
+            self.store.save_settings({"net_meter": False})
+            self._save(True)
+            return
+        if self.measuring():
+            return
+        self.err, self.token, self.seen = None, secrets.token_hex(24), 0
+        try:
+            meter.launch(self.port, self.token)
+        except OSError:
+            self.token = None
+            raise
+        self.asked = time.monotonic()
+        self.store.save_settings({"net_meter": True})
+
+    def autostart(self):
+        """بدون سؤال: بس إذا المستخدم مفعّل القياس وبصمة شغال كمسؤول."""
+        from .system import is_admin
+        if self.store.settings().get("net_meter") and is_admin():
             try:
-                self.use, self.use_err = usage(24), False
-            except Exception:  # noqa: BLE001
-                self.use_err = True
-            self.use_ts = time.time()
+                self.meter(True)
+            except OSError:
+                pass
+
+    def _load(self):
+        if self.buckets is None:
+            b = self.store.get("net_use")
+            self.buckets = b if isinstance(b, dict) else {}
+        old = time.time() - 24 * 3600
+        for h in [h for h in self.buckets if float(h) + 3600 < old]:
+            del self.buckets[h]
+        return self.buckets
+
+    def _save(self, now=False):
+        with self.lock:
+            if self.buckets is not None and (now or time.monotonic() - self.saved > 30):
+                self.saved = time.monotonic()
+                self.store.set("net_use", self.buckets)
+
+    def feed(self, b):
+        """اللي بتبعته عملية العدّ كل ثانية."""
+        if not self.token or not secrets.compare_digest(str(b.get("token")), self.token):
+            return {"stop": True}
+        if b.get("error"):
+            self.err, self.token = "تعذّر بدء القياس من ويندوز. أعد تشغيل الجهاز ثم أعد المحاولة", None
+            return {"stop": True}
+        dt, rate = max(0.2, min(float(b.get("dt") or 1), 60)), {}
+        with self.lock:
+            h = self._load().setdefault(str(int(time.time() // 3600 * 3600)), {"s": 0, "a": {}})
+            h["s"] += dt
+            for path, d, u in b.get("rows") or []:
+                d, u, k = max(0, int(d)), max(0, int(u)), key_of(path) if path else "system"
+                e = h["a"].setdefault(k, [0, 0, path])
+                e[0], e[1] = e[0] + d, e[1] + u
+                q = rate.setdefault(k, [0, 0])
+                q[0], q[1] = q[0] + d / dt, q[1] + u / dt
+        self.live_rate, self.seen = rate, time.monotonic()
+        self._save()
+        return {}
+
+    def usage(self):
+        """{المفتاح: [تنزيل، رفع، المسار]} لآخر 24 ساعة، ومدة القياس بالثواني."""
+        out, secs = {}, 0
+        with self.lock:
+            for h in self._load().values():
+                secs += h["s"]
+                for k, (d, u, p) in h["a"].items():
+                    e = out.setdefault(k, [0, 0, p])
+                    e[0], e[1], e[2] = e[0] + d, e[1] + u, p or e[2]
+        return out, secs
+
+    def _bg(self, exes):
+        """الأيقونات والتواقيع: بالخلفية لأنها أبطأ."""
         todo = [p for p in exes if p not in self.tried]
         self.tried.update(todo)
         files, roots = [], _roots() if any(family(p) for p in todo) else {}
@@ -231,9 +264,13 @@ class NetMon:
 
     def state(self):
         live, block, rate = self.live(), blocked(), self._rate()
+        use, secs = self.usage()
+        on = self.measuring()
+        now = self.live_rate if on else {}
         exes = [e["path"] for e in live.values() if e["path"]] + list(block.values())
+        exes += [v[2] for k, v in sorted(use.items(), key=lambda x: -x[1][0] - x[1][1])[:40] if v[2] and v[2] not in exes]
         with self.lock:
-            if not (self.job and self.job.is_alive()) and (time.time() - self.use_ts > 120 or any(p not in self.tried for p in exes)):
+            if not (self.job and self.job.is_alive()) and any(p not in self.tried for p in exes):
                 self.job = threading.Thread(target=self._bg, args=(exes,), daemon=True, name="net-info")
                 self.job.start()
         rows = []
@@ -244,22 +281,19 @@ class NetMon:
             isb = bool(path) and os.path.normcase(path) in block
             sig = self.sig.get(os.path.normcase(path)) if path else None
             rows.append({"id": k, "path": path, "name": "خدمات ويندوز" if k == "system" else pkg_name(fam) if fam else exe_name(path),
-                         "conns": e.get("n", 0), "hosts": len(e.get("hosts", ())), "usage": self.use.get(k), "icon": "net|" + k in self.icons,
+                         "conns": e.get("n", 0), "hosts": len(e.get("hosts", ())), "down": use.get(k, (0, 0))[0], "up": use.get(k, (0, 0))[1], "rate": now.get(k), "icon": "net|" + k in self.icons,
                          "unsigned": sig is not None and sig != "Valid", "win": not path or os.path.normcase(path).startswith(WIN + "\\"),
                          "can": self.can_block(path), "blocked": isb, "missing": bool(path) and isb and not os.path.isfile(path)})
-        rows.sort(key=lambda r: (not r["blocked"], not (r["unsigned"] and r["conns"]), -(r["usage"] or 0), -r["conns"], r["name"]))
+        rows.sort(key=lambda r: (not r["blocked"], not (r["unsigned"] and r["conns"]), -r["down"] - r["up"], -r["conns"], r["name"]))
         seen = {r["id"] for r in rows}
-        top = sorted(((k, v) for k, v in self.use.items() if k not in seen and v > 1048576), key=lambda x: -x[1])[:12]
         idle = []
-        for k, v in top:
-            isexe = "\\" in k
-            if k == "system":
-                nm = "خدمات ويندوز"
-            else:
-                nm = exe_name(k) if isexe and os.path.isfile(k) else os.path.splitext(os.path.basename(k))[0] if isexe else pkg_name(k)
-            idle.append({"id": k, "name": nm, "usage": v})
-        return {"rate": rate, "apps": rows, "idle": idle, "fw": firewall_on(), "usage_ts": self.use_ts, "usage_err": self.use_err,
-                "total": sum(self.use.values()) if self.use else None, "busy": self.job.is_alive() if self.job else False}
+        for k, (d, u, p) in sorted(((k, v) for k, v in use.items() if k not in seen and v[0] + v[1] > 102400), key=lambda x: -x[1][0] - x[1][1])[:12]:
+            fam = family(p) if p else None
+            nm = "خدمات ويندوز" if k == "system" else pkg_name(fam) if fam else exe_name(p) if os.path.isfile(p) else os.path.splitext(os.path.basename(p))[0]
+            idle.append({"id": k, "name": nm, "path": p, "down": d, "up": u, "rate": now.get(k), "icon": "net|" + k in self.icons})
+        return {"rate": rate, "apps": rows, "idle": idle, "fw": firewall_on(), "busy": self.job.is_alive() if self.job else False,
+                "meter": {"on": on, "starting": bool(self.token) and not on and time.monotonic() - self.asked < 20, "error": self.err, "secs": secs,
+                          "down": sum(v[0] for v in use.values()), "up": sum(v[1] for v in use.values())}}
 
     def block(self, path, on):
         path = os.path.abspath(str(path))

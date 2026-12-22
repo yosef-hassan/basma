@@ -251,15 +251,73 @@ def set_blocked(exe, eid, block):
     return True
 
 
-def browser_running(exe):
-    try:
-        import psutil
-    except ImportError:
+def _root(exe):
+    rel = next((r for _, r, x in BROWSERS if x == exe), None)
+    return os.path.normcase(os.path.normpath(os.path.join(os.environ.get("LOCALAPPDATA", ""), rel))) if rel else None
+
+
+def _mains(exe, procs=None):
+    """العمليات الرئيسية اللي ماسكة ملف المستخدم الشخصي (مش عمليات فرعية، ولا نسخة ببيانات منفصلة)."""
+    import psutil
+    out = []
+    for p in procs if procs is not None else psutil.process_iter(["name"]):
+        try:
+            if (p.info.get("name") or "").lower() != exe:
+                continue
+            args = p.cmdline()
+        except psutil.NoSuchProcess:
+            continue
+        except (psutil.Error, OSError):
+            out.append(p)  # ما قدرنا نقرأها: بنعتبرها شغالة
+            continue
+        line = " ".join(args)
+        if "--type=" in line:
+            continue
+        m = re.search(r'--user-data-dir=(?:"([^"]+)"|(.+?)(?= --|$))', line)
+        if m and os.path.normcase(os.path.normpath((m.group(1) or m.group(2)).strip())) != _root(exe):
+            continue
+        out.append(p)
+    return out
+
+
+def _window_pids():
+    import ctypes
+    import ctypes.wintypes as w
+    u, out = ctypes.windll.user32, set()
+
+    @ctypes.WINFUNCTYPE(ctypes.c_bool, w.HWND, w.LPARAM)
+    def cb(h, _):
+        if u.IsWindowVisible(w.HWND(h)) and u.GetWindowTextLengthW(w.HWND(h)):
+            pid = w.DWORD()
+            u.GetWindowThreadProcessId(w.HWND(h), ctypes.byref(pid))
+            out.add(pid.value)
+        return True
+    u.EnumWindows(cb, 0)
+    return out
+
+
+def browser_state(exe, procs=None, windows=None):
+    """off: مسكّر، bg: شغال بالخلفية بدون نافذة (متل Edge بعد تسكيره)، window: إله نافذة مفتوحة."""
+    m = _mains(exe, procs)
+    if not m:
+        return "off"
+    wins = _window_pids() if windows is None else windows
+    return "window" if any(p.pid in wins for p in m) else "bg"
+
+
+def stop_background(exe, timeout=8):
+    """بيوقف المتصفح بس إذا ما إله ولا نافذة. بيرجع True إذا صار مسكّر."""
+    import psutil
+    if browser_state(exe) == "window":
         return False
-    for p in psutil.process_iter(["name"]):
-        if (p.info.get("name") or "").lower() == exe:
-            return True
-    return False
+    procs = _mains(exe)
+    for p in procs:
+        try:
+            p.terminate()
+        except (psutil.Error, OSError):
+            pass
+    psutil.wait_procs(procs, timeout=timeout)
+    return browser_state(exe) == "off"
 
 
 def ext_dirs(e):

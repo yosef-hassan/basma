@@ -574,3 +574,16 @@ select.sel { padding:6px 10px; font-size:12.5px; color:var(--text) }
 .pwbox { padding:22px; max-width:640px } .pwbox .row { flex-wrap:nowrap } .pwbox .input { flex:1; min-width:0 }
 .pwres { margin:16px 0 0 } .subl .setrow { padding:12px 18px } .subl .minw { min-width:0 } .subl .minw .small { display:block }
 .neg { color:var(--red) } .pos { color:var(--green) }
+
+/* ---------- مراقب الاتصالات: التنزيل والرفع */
+:root { --dn:#22d3ee; --up:#a78bfa } [data-theme="light"] { --dn:#0891b2; --up:#6d3df0 }
+.cnrow { gap:16px; padding:12px 16px } .cnm { flex:0 0 230px; align-items:flex-start } .cnm b { max-width:100% }
+.flows { flex:1; min-width:0; display:grid; gap:6px }
+.flow { display:grid; grid-template-columns:18px 76px 1fr 84px; align-items:center; gap:10px; color:var(--c) } .flow.dn { --c:var(--dn) } .flow.up { --c:var(--up) }
+.flow b { color:var(--text); font-size:13.5px; font-variant-numeric:tabular-nums; white-space:nowrap }
+.fbar { height:6px; border-radius:99px; background:var(--panel2); overflow:hidden } .fbar i { display:block; height:100%; border-radius:99px; background:var(--c); transition:width .5s }
+.frate { font-size:12px; font-weight:600; text-align:left; white-space:nowrap; font-variant-numeric:tabular-nums }
+.cnact { flex:0 0 116px; display:flex; justify-content:flex-end; align-items:center; gap:8px }
+.fic.dn { color:var(--dn) } .fic.up { color:var(--up) }
+.legend { display:flex; gap:16px; font-size:12.5px; color:var(--mut) } .legend span::before { content:""; display:inline-block; width:9px; height:9px; border-radius:3px; margin-inline-end:6px; background:var(--dn) } .legend .up::before { background:var(--up) }
+@media (max-width:1100px) { .cnm { flex-basis:170px } .cnrow { flex-wrap:nowrap; gap:12px } .flow { grid-template-columns:18px 70px 1fr 74px; gap:7px } .cnact { flex-basis:auto; min-width:58px } }

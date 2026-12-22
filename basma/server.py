@@ -20,7 +20,7 @@ from .engine import ALL_CATS, EXT_TO_CAT, Scanner, ToolsJob, norm
 from .store import Store, data_dir
 
 APP_NAME = "بصمة"
-VERSION = "1.4.0"
+VERSION = "1.4.1"
 UI_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui")
 
 STORE = Store()
@@ -1004,8 +1004,11 @@ def r_pup_ext(b):
             return {"ok": True}
         if act != "remove":
             return {"error": "إجراء غير معروف"}, 400
-        if pup.browser_running(exe):
-            return {"error": f"أغلق {e['browser']} أولاً ثم أعد المحاولة", "running": True}, 409
+        st = pup.browser_state(exe)
+        if st == "window":
+            return {"error": f"أغلق كل نوافذ {e['browser']} أولاً ثم أعد المحاولة", "running": True}, 409
+        if st == "bg" and not pup.stop_background(exe):  # بيضل شغال بالخلفية بعد تسكير نوافذه
+            return {"error": f"تعذّر إيقاف {e['browser']} في الخلفية. أنهِه من شاشة «الأداء» ثم أعد المحاولة", "running": True}, 409
         if pup.can_block(exe):  # الحظر بيمنع المزامنة ترجّعها
             pup.set_blocked(exe, eid, True)
         moved = 0
@@ -1316,6 +1319,8 @@ ROUTES = {
     "/api/net/start": r_net_start,
     "/api/net/cancel": lambda b: (NET.cancel(), {"ok": True})[-1],
     "/api/net/fix": r_net_fix,
+    "/api/conn/meter": lambda b: NETMON.feed(b),
+    "/api/conn/measure": _suite(lambda b: _noret(NETMON.meter(bool(b.get("on"))))),
     "/api/conn/block": _suite(lambda b: NETMON.block(str(b.get("path") or ""), bool(b.get("on")))),
     "/api/lan/scan": _suite(lambda b: LAN.start()),
     "/api/lan/label": _suite(lambda b: LAN.label(str(b.get("mac")), b.get("name"), b.get("known"), bool(b.get("forget")))),
@@ -1451,7 +1456,9 @@ class Server(ThreadingHTTPServer):
 def make_server():
     for port in range(8765, 8800):
         try:
-            return Server(("127.0.0.1", port), Handler)
+            s = Server(("127.0.0.1", port), Handler)
+            NETMON.port = port
+            return s
         except OSError:
             continue
     raise OSError("لا يوجد منفذ متاح")

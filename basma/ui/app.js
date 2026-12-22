@@ -16,6 +16,8 @@ const ICONS = {
   phone: '<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/>',
   printer: '<path d="M7 9V4h10v5"/><rect x="4" y="9" width="16" height="8" rx="2"/><path d="M7 14h10v6H7z"/>',
   chev: '<path d="M14.5 7l-5 5 5 5"/>',
+  arrdn: '<path d="M12 5v14"/><path d="M6 13l6 6 6-6"/>',
+  arrup: '<path d="M12 19V5"/><path d="M6 11l6-6 6 6"/>',
   camera: '<rect x="3" y="7" width="12.5" height="10.5" rx="2.5"/><path d="M15.5 11.2l5-3v8.1l-5-3z"/>',
   gamepad: '<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 10.5v4M5 12.5h4"/><path d="M15.5 11.5h.01M18 14h.01"/>',
   shred: '<path d="M6 11V5a2 2 0 0 1 2-2h6l4 4v4"/><path d="M3 11h18"/><path d="M7 15v5M12 15v6M17 15v5"/>',

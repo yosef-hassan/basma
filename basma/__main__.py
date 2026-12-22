@@ -19,6 +19,9 @@ def clean_only():
 
 
 def main():
+    if "--meter" in sys.argv:  # عدّاد التنزيل والرفع (عملية بصلاحية المسؤول)
+        from . import meter
+        return meter.main(sys.argv)
     if "--clean" in sys.argv:
         return clean_only()
     background = "--background" in sys.argv  # من بدء تشغيل ويندوز: بدون نافذة
@@ -78,6 +81,7 @@ def main():
     server.LAN.ensure()
     server.BACKUP.ensure()
     server.CHANGES.ensure()
+    server.NETMON.autostart()
     # ملفات التحديثات اللي انثبتت ما عاد إلها لزوم
     threading.Timer(10.0, server.UPDATER.cleanup).start()
     if server.STORE.settings().get("auto_update", True):
@@ -96,6 +100,7 @@ def main():
     def shutdown():
         server.VAULT.lock_now("exit")
         server.BACKUP.cancel()
+        server.NETMON._save(True)
         if server.GAME.active():
             server.GAME.stop()  # بنرجّع إعدادات الطاقة والإشعارات والبرامج
         server.SCANNER.cancel()

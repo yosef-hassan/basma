@@ -9,5 +9,3 @@ windows-toasts
 cryptography
 winrt-Windows.Security.Credentials
 winrt-Windows.Security.Cryptography
-winrt-Windows.Networking.Connectivity
-winrt-Windows.Networking

@@ -38,22 +38,34 @@ async function askPath(title, exe) {
 
 /* ================================================================ مراقب الاتصالات */
 const spd = (b) => `<bdi>${b * 8 >= 1e6 ? (b * 8 / 1e6).toFixed(1) + " Mbps" : (b * 8 / 1e3).toFixed(0) + " Kbps"}</bdi>`;
+const durT = (s) => s < 3600 ? plural(Math.max(1, Math.round(s / 60)), "دقيقة واحدة", "دقيقتين", "دقائق", "دقيقة") : plural(Math.round(s / 3600), "ساعة واحدة", "ساعتين", "ساعات", "ساعة");
+const flow = (k, v, max, rate) => `<div class="flow ${k}" title="${k === "dn" ? "التنزيل" : "الرفع"}">${icon(k === "dn" ? "arrdn" : "arrup", "sm")}<b>${v ? fmtSize(v) : "—"}</b>
+  <span class="fbar"><i style="width:${v ? Math.max(2, v / max * 100).toFixed(1) : 0}%"></i></span><span class="frate">${rate >= 125 ? spd(rate) : ""}</span></div>`;
 const NM = suite("conn", "/api/conn", (d) => {
-  const live = d.apps.filter((a) => a.conns), blk = d.apps.filter((a) => a.blocked), odd = live.filter((a) => a.unsigned && !a.blocked);
-  const row = (a) => `<div class="arow extrow">${appIcon({ ...a, id: "net|" + a.id })}<div class="grow minw"><b class="ell" title="${esc(a.path || "")}">${esc(a.name)}</b>
-      <span class="small ell">${a.missing ? "تغيّر مسار البرنامج، فلم يعد المنع يشمله" : [a.conns ? plural(a.conns, "اتصال واحد", "اتصالان", "اتصالات", "اتصالاً") : "غير متصل", a.usage != null ? `${fmtSize(a.usage)} خلال 24 ساعة` : ""].filter(Boolean).join(" · ")}</span></div>
-      ${a.unsigned ? suTag("دون توقيع رقمي", "warn") : ""}${a.blocked ? suTag("ممنوع", "bad") + suBtn("السماح", `data-cnoff="${esc(a.path)}"`) : a.can ? suBtn("منع", `data-cnon="${esc(a.path)}"`) : a.win ? `<span class="small">من ويندوز</span>` : ""}</div>`;
+  const M = d.meter, live = d.apps.filter((a) => a.conns), blk = d.apps.filter((a) => a.blocked), odd = live.filter((a) => a.unsigned && !a.blocked);
+  const has = M.on || M.down + M.up > 0, all = [...d.apps, ...d.idle], max = Math.max(1, ...all.map((a) => Math.max(a.down, a.up)));
+  const row = (a) => `<div class="arow extrow cnrow">${appIcon({ ...a, id: "net|" + a.id })}<div class="cnm minw"><b class="ell" title="${esc(a.path || "")}">${esc(a.name)}</b>
+      <span class="small ell">${a.missing ? "تغيّر مسار البرنامج، فلم يعد المنع يشمله" : a.conns ? plural(a.conns, "اتصال واحد", "اتصالان", "اتصالات", "اتصالاً") : "غير متصل"}</span>
+      ${a.unsigned ? suTag("دون توقيع رقمي", "warn") : ""}</div>
+      ${has ? `<div class="flows">${flow("dn", a.down, max, a.rate?.[0])}${flow("up", a.up, max, a.rate?.[1])}</div>` : `<div class="grow"></div>`}
+      <div class="cnact">${a.blocked ? suTag("ممنوع", "bad") + suBtn("السماح", `data-cnoff="${esc(a.path)}"`) : a.can ? suBtn("منع", `data-cnon="${esc(a.path)}"`) : a.win ? `<span class="small">من ويندوز</span>` : ""}</div></div>`;
+  const kp = (l, v, k) => `<div class="glass kpi4"><div class="l"><span>${l}</span>${k ? `<span class="fic ${k}">${icon(k === "dn" ? "arrdn" : "arrup", "sm")}</span>` : ""}</div><b>${v}</b></div>`;
+  const ask = M.on ? "" : `<div class="glass" style="margin-bottom:18px"><div class="setrow">${tile("activity", "#22d3ee")}<div class="grow"><b>${has ? "قياس التنزيل والرفع متوقف" : "اعرف كم ينزّل كل برنامج ويرفع"}</b>
+      <span class="small">${M.error ? `<span class="neg">${esc(M.error)}</span>` : "يعدّ بصمة حجم البيانات لحظياً دون قراءة محتواها. يطلب ويندوز موافقة المسؤول، ويتوقف القياس عند إغلاق بصمة"}</span></div>
+      ${M.starting ? `<span class="small"><span class="spin xs"></span> جارٍ البدء...</span>` : `<button class="btn sm" data-cnmeter="1">بدء القياس</button>`}</div></div>`;
   return `${d.fw ? "" : suNote("warn", "alert", "جدار حماية ويندوز متوقف، فلن يعمل المنع. فعّله من شاشة «الأمان».")}
     ${odd.length ? suNote("warn", "alert", `${odd.map((a) => `<b>${esc(a.name)}</b>`).join("، ")}: ${odd.length === 1 ? "برنامج متصل دون توقيع رقمي" : "برامج متصلة دون توقيع رقمي"}. لا يعني ذلك أنه ضار، لكن راجعه إذا لم تكن تعرفه.`) : ""}
-    <div class="kpis4"><div class="glass kpi4"><div class="l">برامج متصلة</div><b>${num(live.length)}</b></div>
-      <div class="glass kpi4"><div class="l">التنزيل الآن</div><b>${d.rate ? spd(d.rate.down) : "—"}</b></div><div class="glass kpi4"><div class="l">الرفع الآن</div><b>${d.rate ? spd(d.rate.up) : "—"}</b></div>
-      <div class="glass kpi4"><div class="l">الاستهلاك خلال 24 ساعة</div><b>${d.total != null ? fmtSize(d.total) : "—"}</b></div></div>
+    <div class="kpis4">${kp("التنزيل الآن", d.rate ? spd(d.rate.down) : "—", "dn")}${kp("الرفع الآن", d.rate ? spd(d.rate.up) : "—", "up")}
+      ${has ? kp("إجمالي التنزيل", fmtSize(M.down), "dn") + kp("إجمالي الرفع", fmtSize(M.up), "up") : kp("برامج متصلة", num(live.length)) + kp("برامج ممنوعة", num(blk.length))}</div>
+    ${ask}
     ${blk.length ? `<div class="secttl"><h3>برامج ممنوعة من الاتصال</h3></div><div class="glass alist" style="margin-bottom:18px">${blk.map(row).join("")}</div>` : ""}
-    <div class="secttl"><h3>متصلة الآن</h3></div><div class="glass alist">${live.filter((a) => !a.blocked).map(row).join("") || `<div class="empty" style="padding:30px">لا يوجد برنامج متصل الآن</div>`}</div>
-    ${d.idle.length ? `<div class="secttl" style="margin-top:18px"><h3>استهلكت الإنترنت خلال 24 ساعة</h3></div><div class="glass">${d.idle.map((x) => `<div class="setrow" style="padding:10px 18px"><div class="grow ell">${esc(x.name)}</div><span class="small">${fmtSize(x.usage)}</span></div>`).join("")}</div>` : ""}
-    <p class="small" style="margin-top:12px">${d.usage_err ? "تعذّرت قراءة الاستهلاك من ويندوز." : "الاستهلاك هو مجموع التنزيل والرفع من سجل ويندوز، وقد يتأخر تحديثه حتى ساعة."} يتطلب المنع والسماح موافقة المسؤول.</p>`;
-}, 3000);
+    <div class="secttl"><h3>متصلة الآن (${num(live.length)})</h3>${has ? `<span class="legend"><span class="dn">التنزيل</span><span class="up">الرفع</span></span>` : ""}</div>
+    <div class="glass alist">${live.filter((a) => !a.blocked).map(row).join("") || `<div class="empty" style="padding:30px">لا يوجد برنامج متصل الآن</div>`}</div>
+    ${d.idle.length ? `<div class="secttl" style="margin-top:18px"><h3>برامج أخرى استخدمت الإنترنت</h3></div><div class="glass alist">${d.idle.map((a) => row({ ...a, conns: 0 })).join("")}</div>` : ""}
+    <p class="small" style="margin-top:12px">${has ? `الأرقام من آخر 24 ساعة، وتشمل مدة القياس فقط: ${durT(M.secs)}. لا يُحسب الاتصال داخل الشبكة المحلية. ` : ""}${M.on ? `<a data-cnmeter="" style="cursor:pointer;color:var(--a2)">إيقاف القياس</a> · ` : ""}يتطلب المنع والسماح موافقة المسؤول.</p>`;
+}, (d) => d.meter?.on || d.meter?.starting ? 1500 : 3000);
 $("#connBody").addEventListener("click", async (e) => {
+  const m = e.target.closest("[data-cnmeter]"); if (m) return NM.act(m.tagName === "BUTTON" ? m : null, "/api/conn/measure", { on: !!m.dataset.cnmeter }, m.dataset.cnmeter ? null : "توقف القياس");
   const on = e.target.closest("[data-cnon]"), off = e.target.closest("[data-cnoff]"), b = on || off; if (!b) return;
   const path = on ? on.dataset.cnon : off.dataset.cnoff, a = NM.data.apps.find((x) => x.path === path);
   if (on && !(await confirmBox(`منع «${a.name}» من الاتصال؟`, `<p>لن يتمكن من استخدام الإنترنت، وقد تتوقف بعض ميزاته وتحديثاته. يمكنك السماح له في أي وقت.</p>

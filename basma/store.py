@@ -32,6 +32,7 @@ DEFAULT_SETTINGS = {
     "notify_alerts": True,  # إشعارات فورية للمشكلات المهمة
     "cam_watch": True,  # إشعار عند أول استخدام للكاميرا أو المايك من برنامج جديد
     "usb_guard": True,  # فحص الذواكر الخارجية عند توصيلها
+    "net_meter": False,  # قياس التنزيل والرفع لكل برنامج
     "dl_guard": True, "dl_archives": True, "dl_all": False, "dl_folders": [],  # حماية التنزيلات
     "game_apps": None, "game_power": True, "game_dnd": True, "game_defer": True, "game_auto": False, "game_exes": [],
 }
