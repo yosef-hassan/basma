@@ -1,0 +1,5 @@
+<resources>
+    <style name="Theme.Basma" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#07080F</item>
+    </style>
+</resources>
