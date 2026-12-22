@@ -37,12 +37,12 @@ def relaunch_as_admin():
     """بيفتح بصمة من جديد كمدير. بيرجع True إذا المستخدم وافق."""
     exe = sys.executable
     if getattr(sys, "frozen", False):
-        args = " ".join(f'"{a}"' for a in sys.argv[1:])
+        args = f"--takeover {os.getpid()}"  # بدون --background و--do، لحتى تفتح النافذة وما يتكرر طلب قديم
         cwd = os.path.dirname(exe)
     else:
         w = exe.replace("python.exe", "pythonw.exe")
         exe = w if os.path.exists(w) else exe
-        args = "-m basma"
+        args = f"-m basma --takeover {os.getpid()}"
         cwd = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     r = ctypes.windll.shell32.ShellExecuteW(None, "runas", exe, args, cwd, 1)
     return r > 32

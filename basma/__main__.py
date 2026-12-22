@@ -30,6 +30,7 @@ def main():
         return
     task = shellmenu.parse(sys.argv)  # طلب من قائمة الزر اليمين
     turn = shellmenu.LaunchLock() if task else None
+    traymod.wait_exit(sys.argv)
     other = traymod.other_instance()
     if other:
         if task:

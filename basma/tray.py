@@ -65,11 +65,28 @@ def other_instance():
             d = json.load(f)
         port = int(d["port"])
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/info", timeout=2) as r:
-            if r.status == 200:
-                return port
-    except (OSError, ValueError, KeyError):
+            info = json.loads(r.read())
+        # المنفذ ممكن يكون صار لبرنامج تاني أو لنسخة ببيانات مختلفة، فبنتأكد إنها نفس العملية
+        if int(info.get("pid") or 0) == int(d["pid"]):
+            return port
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
         pass
     return None
+
+
+def wait_exit(argv, timeout=30):
+    """إعادة التشغيل كمسؤول: بنستنى النسخة القديمة (--takeover <رقمها>) لحد ما تسكّر."""
+    import ctypes
+    try:
+        pid = int(argv[argv.index("--takeover") + 1])
+    except (ValueError, IndexError):
+        return
+    k = ctypes.windll.kernel32
+    k.OpenProcess.restype = ctypes.c_void_p
+    h = k.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE
+    if h:
+        k.WaitForSingleObject(ctypes.c_void_p(h), int(timeout * 1000))
+        k.CloseHandle(ctypes.c_void_p(h))
 
 
 def show_other(port):

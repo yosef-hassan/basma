@@ -20,7 +20,7 @@ from .engine import ALL_CATS, EXT_TO_CAT, Scanner, ToolsJob, norm
 from .store import Store, data_dir
 
 APP_NAME = "بصمة"
-VERSION = "1.3.0"
+VERSION = "1.3.1"
 UI_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui")
 
 STORE = Store()
@@ -255,7 +255,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._static("index.html" if p == "/" else p[4:])
         if p == "/api/info":
             return self._json({
-                "name": APP_NAME, "version": VERSION, "roots": list_roots(), "settings": STORE.settings(),
+                "name": APP_NAME, "version": VERSION, "pid": os.getpid(), "roots": list_roots(), "settings": STORE.settings(),
                 "stats": STORE.stats(), "cache": STORE.cache_count(),
                 "features": {"pil": media.HAS_PIL, "cv": media.HAS_CV, "window": WINDOW["w"] is not None,
                              "ffmpeg": bool(compress.ffmpeg_path())}, "admin": system.is_admin(),
@@ -628,8 +628,16 @@ def r_elevate(b):
         return {"error": "لم تتم الموافقة على صلاحيات المسؤول"}, 400
     # النسخة الجديدة اشتغلت كمدير، فبنسكّر هاي
     import threading
-    VAULT.lock_now("exit")
-    threading.Timer(1.0, lambda: os._exit(0)).start()
+    def leave():
+        # النسخة الجديدة بتستنى لحد ما هاي تسكّر، فبنقفل الخزنة ونحفظ على مهلنا
+        try:
+            VAULT.lock_now("exit")
+            STORE.flush()
+            if WINDOW["tray"]:
+                WINDOW["tray"].stop()
+        finally:
+            os._exit(0)
+    threading.Timer(0.5, leave).start()
     return {"ok": True}
 
 
