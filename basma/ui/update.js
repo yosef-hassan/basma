@@ -1,5 +1,5 @@
 /* تحديثات بصمة: فحص الإصدارات من GitHub، التنزيل، والتثبيت */
-const UPD = { st: null, timer: null, dismissed: false };
+const UPD = { st: null, timer: null, hide: "", html: "" };  // hide: المرحلة اللي المستخدم أخفى نافذتها
 
 async function updRefresh() {
   try { UPD.st = await api("/api/update"); } catch { return; }
@@ -10,9 +10,17 @@ async function updRefresh() {
   if (["checking", "downloading", "installing"].includes(ph)) UPD.timer = setTimeout(updRefresh, ph === "downloading" ? 500 : 1200);
 }
 
+/* ملاحظات الإصدار مكتوبة بـ Markdown: بنعرض العناوين والنقاط، وبدون قسم التثبيت */
 function updNotes(txt) {
   if (!txt) return "";
-  return `<div class="updnotes">${esc(txt).replace(/\n/g, "<br>")}</div>`;
+  const out = [];
+  for (const l of txt.split(/\r?\n/)) {
+    if (/^###\s*التثبيت/.test(l)) break;
+    if (!l.trim() || /^##\s/.test(l)) continue;
+    const t = esc(l.replace(/^(###|\s*-)\s*/, "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+    out.push(/^###/.test(l) ? `<h4>${t}</h4>` : /^\s*-/.test(l) ? `<div class="li">${t}</div>` : `<p>${t}</p>`);
+  }
+  return out.length ? `<div class="updnotes">${out.join("")}</div>` : "";
 }
 
 function updAction(st) {
@@ -48,20 +56,39 @@ function renderUpdateRow() {
     ${["available", "ready"].includes(st.phase) ? updNotes(st.release?.notes) : ""}</div>${updAction(st)}`;
 }
 
+/* نافذة بنص البرنامج والخلفية معتمة. أثناء التنزيل ممكن تتصغّر لبطاقة بالزاوية */
 function renderUpdateBar() {
-  let bar = $("#updBar");
-  const st = UPD.st;
-  const show = st && ["available", "downloading", "ready", "installing"].includes(st.phase) && !UPD.dismissed;
-  if (!show) { if (bar) bar.remove(); return; }
-  if (!bar) { bar = document.createElement("div"); bar.id = "updBar"; bar.className = "updbar"; document.body.appendChild(bar); }
-  bar.innerHTML = `<div class="t" style="--h:150">${icon("download")}</div>
-    <div class="grow"><b>تحديث جديد لبصمة</b><span class="small">${updText(st)}</span></div>
-    ${st.phase === "available" ? `<span class="x" data-upd="later" title="لاحقاً">${icon("x", "sm")}</span>` : ""}${updAction(st)}`;
+  const st = UPD.st, ph = st?.phase, on = ["available", "downloading", "ready", "installing"].includes(ph), hid = UPD.hide === ph;
+  let win = $("#updWin"), bar = $("#updBar");
+  if (!on || !hid || ph !== "downloading") { bar?.remove(); bar = null; }
+  if (!on || hid) { win?.remove(); win = null; UPD.html = ""; }
+  if (!on) return;
+  if (hid) {
+    if (ph !== "downloading") return;
+    if (!bar) { bar = document.createElement("div"); bar.id = "updBar"; bar.className = "updbar"; document.body.appendChild(bar); }
+    bar.innerHTML = `<div class="grow"><b>تحديث بصمة</b><span class="small">${updText(st)}</span></div>${updAction(st)}`;
+    return;
+  }
+  const v = esc(st.release?.version || ""), fresh = !win;
+  if (fresh) { win = document.createElement("div"); win.id = "updWin"; win.className = "overlay show upd"; document.body.appendChild(win); }
+  const title = { available: "تحديث جديد لبصمة", downloading: "جارٍ تنزيل التحديث", ready: "التحديث جاهز للتثبيت", installing: "جارٍ تثبيت التحديث" }[ph];
+  const later = { available: "لاحقاً", downloading: "المتابعة في الخلفية", ready: "لاحقاً" }[ph];
+  const html = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="updT"><img src="/ui/logo.svg" alt="" class="updlogo"><h3 id="updT">${title}</h3>
+    <p>${ph === "installing" ? "سيُغلق بصمة ثم يُفتح من جديد تلقائياً." : `الإصدار <b>${v}</b> · إصدارك الحالي ${esc(st.current)}`}</p>
+    ${ph === "available" || ph === "ready" ? updNotes(st.release?.notes) : ""}
+    ${ph === "downloading" ? `<div id="updPr"></div>` : ""}
+    <div class="row">${ph === "available" || ph === "ready" ? updAction(st) : ""}${later ? `<button class="btn ghost" data-upd="later">${later}</button>` : ""}</div></div>`;
+  if (html !== UPD.html) {
+    UPD.html = html; win.innerHTML = html;
+    if (!$("#modalBg").classList.contains("show")) win.querySelector(".btn")?.focus();
+  }
+  if (ph === "downloading") $("#updPr").innerHTML = updAction(st);
 }
 
 async function updDo(act) {
   try {
-    if (act === "later") { UPD.dismissed = true; return renderUpdateBar(); }
+    if (act === "later") { UPD.hide = UPD.st.phase; return renderUpdateBar(); }
+    if (act === "check") UPD.hide = "";
     if (act === "check") await api("/api/update/check", {});
     if (act === "download") await api("/api/update/download", {});
     if (act === "install") {
@@ -77,6 +104,10 @@ async function updDo(act) {
 document.addEventListener("click", (e) => {
   const t = e.target.closest("[data-upd]"); if (!t) return;
   updDo(t.dataset.upd);
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && $("#updWin") && !$("#modalBg").classList.contains("show") && UPD.st.phase !== "installing") updDo("later");
 });
 
 // الفحص التلقائي بيبلش من الخادم عند التشغيل، فبنستنى شوي وبنقرا النتيجة
