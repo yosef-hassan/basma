@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.basma.mobile.data.Pc
 import app.basma.mobile.data.Prefs
+import app.basma.mobile.data.Update
 import app.basma.mobile.data.Vault
 import app.basma.mobile.ui.App
 import app.basma.mobile.ui.BasmaTheme
@@ -27,6 +28,7 @@ class MainActivity : ComponentActivity() {
         Prefs.init(applicationContext)
         Vault.init(applicationContext)
         Pc.init(applicationContext)
+        Update.init(applicationContext)
         if (savedInstanceState == null) requested = pageOf(intent)
         setContent { BasmaTheme { App(requested, shared) { requested = null } } }
     }

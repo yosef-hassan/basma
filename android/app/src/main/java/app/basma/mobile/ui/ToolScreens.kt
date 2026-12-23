@@ -127,6 +127,9 @@ fun SettingsScreen(tick: Int, back: () -> Unit, open: (Page) -> Unit) {
     val c = LocalColors.current
     var bio by remember(tick) { mutableStateOf(Vault.bioEnabled) }
     Screen("الإعدادات", back) {
+        item { Head("التحديثات") }
+        item { UpdatePanel() }
+        item { Panel { Switch("البحث التلقائي مرة كل يوم", Update.auto) { Update.chooseAuto(it) } } }
         item { Head("المظهر") }
         item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Look.entries.forEach { Chip(it.label, Prefs.look == it) { Prefs.chooseLook(it) } } } }
         item { Head("الأذونات") }
@@ -159,8 +162,8 @@ fun SettingsScreen(tick: Int, back: () -> Unit, open: (Page) -> Unit) {
         item { Head("حول بصمة") }
         item {
             Panel {
-                RowLine({ androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(app.basma.mobile.R.drawable.logo), null, Modifier.size(38.dp)) }, "بصمة للأندرويد", "الإصدار ${BuildConfig.VERSION_NAME}")
-                Mut("يستخدم بصمة الإنترنت لفحص كلمات المرور المسرّبة والروابط عندما تطلب ذلك، والشبكة المحلية للنسخ إلى كمبيوترك. لا يجمع معلومات عنك.", Modifier.padding(top = 10.dp))
+                RowLine({ androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(app.basma.mobile.R.drawable.logo), null, Modifier.size(38.dp)) }, "بصمة للأندرويد", "الإصدار ${ltr(BuildConfig.VERSION_NAME)}")
+                Mut("يستخدم بصمة الإنترنت لفحص كلمات المرور المسرّبة والروابط عندما تطلب ذلك، والبحث عن التحديثات في GitHub، والشبكة المحلية للنسخ إلى كمبيوترك. لا يجمع معلومات عنك.", Modifier.padding(top = 10.dp))
                 Mut("الخط: IBM Plex Sans Arabic برخصة SIL OFL 1.1", Modifier.padding(top = 6.dp))
             }
         }

@@ -11,7 +11,7 @@ android {
         applicationId = "app.basma.mobile"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
+        versionCode = 3
         versionName = "0.2.0"
     }
     buildFeatures {
@@ -50,4 +50,5 @@ dependencies {
     // قراءة رمز QR للربط مع الكمبيوتر، دون خدمات Google
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20250517")
 }
