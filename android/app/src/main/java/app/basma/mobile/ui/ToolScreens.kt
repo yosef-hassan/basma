@@ -137,8 +137,8 @@ fun SettingsScreen(tick: Int, back: () -> Unit, open: (Page) -> Unit) {
             val notes = remember(tick) { ctx.getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled() }
             Panel {
                 Perm("الوصول إلى الاستخدام", "استهلاك الإنترنت والتطبيقات المهملة", if (usage) "مفعّل" else "غير مفعّل", usage) { ctx.openSettings(Settings.ACTION_USAGE_ACCESS_SETTINGS, ctx.packageName) }
-                Perm("الصور والملفات", "التنظيف", when (media) { MediaAccess.NONE -> "غير مفعّل"; MediaAccess.PARTIAL -> "جزئي"; MediaAccess.MEDIA -> "الصور والفيديو"; MediaAccess.ALL -> "كل الملفات" }, media != MediaAccess.NONE) { ctx.openSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, ctx.packageName) }
-                Perm("الإشعارات", "إشعار إنذار السرقة", if (notes) "مفعّل" else "غير مفعّل", notes) { ctx.openSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, ctx.packageName) }
+                Perm("الصور والملفات", "التنظيف والنسخ إلى الكمبيوتر", when (media) { MediaAccess.NONE -> "غير مفعّل"; MediaAccess.PARTIAL -> "جزئي"; MediaAccess.MEDIA -> "الصور والفيديو"; MediaAccess.ALL -> "كل الملفات" }, media != MediaAccess.NONE) { ctx.openSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, ctx.packageName) }
+                Perm("الإشعارات", "إنذار السرقة وتقدّم النسخ", if (notes) "مفعّل" else "غير مفعّل", notes) { ctx.openSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, ctx.packageName) }
             }
         }
         item { Head("خزنة الملفات") }
@@ -160,7 +160,7 @@ fun SettingsScreen(tick: Int, back: () -> Unit, open: (Page) -> Unit) {
         item {
             Panel {
                 RowLine({ androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(app.basma.mobile.R.drawable.logo), null, Modifier.size(38.dp)) }, "بصمة للأندرويد", "الإصدار ${BuildConfig.VERSION_NAME}")
-                Mut("يستخدم بصمة الإنترنت لفحص كلمات المرور المسرّبة والروابط فقط عندما تطلب ذلك. لا يجمع معلومات عنك.", Modifier.padding(top = 10.dp))
+                Mut("يستخدم بصمة الإنترنت لفحص كلمات المرور المسرّبة والروابط عندما تطلب ذلك، والشبكة المحلية للنسخ إلى كمبيوترك. لا يجمع معلومات عنك.", Modifier.padding(top = 10.dp))
                 Mut("الخط: IBM Plex Sans Arabic برخصة SIL OFL 1.1", Modifier.padding(top = 6.dp))
             }
         }
