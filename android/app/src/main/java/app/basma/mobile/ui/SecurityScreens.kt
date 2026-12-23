@@ -46,6 +46,15 @@ fun SecurityScreen(scan: Scan?, open: (Page) -> Unit) = Screen("الأمان") {
     }
     item {
         val c = LocalColors.current
+        val on = LockService.running
+        Panel(onClick = { open(Page.LOCK) }) { RowLine({ Tile("apps") }, "قفل التطبيقات", if (on) "يعمل" else "افتح تطبيقات تختارها ببصمتك") { if (on) Badge("يعمل", c.green) else Ic("chev", c.mut) } }
+    }
+    item {
+        val c = LocalColors.current
+        Panel(onClick = { open(Page.LINK) }) { RowLine({ Tile("search") }, "فحص الروابط", "تحقق من الرابط قبل فتحه") { Ic("chev", c.mut) } }
+    }
+    item {
+        val c = LocalColors.current
         Panel(onClick = { open(Page.LEAKS) }) { RowLine({ Tile("shield") }, "كلمات المرور المسرّبة", "فحص كلمة مرور في التسريبات المعروفة") { Ic("chev", c.mut) } }
     }
 }

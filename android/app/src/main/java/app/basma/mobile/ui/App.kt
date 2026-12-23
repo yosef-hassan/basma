@@ -28,7 +28,8 @@ import kotlinx.coroutines.withContext
 
 enum class Page(val tab: Tab) {
     HOME(Tab.HOME), CLEAN(Tab.CLEAN), NET(Tab.NET), SECURITY(Tab.SECURITY), SPY(Tab.SECURITY), PERMS(Tab.SECURITY),
-    ALARM(Tab.SECURITY), VAULT(Tab.SECURITY), LEAKS(Tab.SECURITY), SETTINGS(Tab.HOME)
+    ALARM(Tab.SECURITY), VAULT(Tab.SECURITY), LEAKS(Tab.SECURITY), LINK(Tab.SECURITY), LOCK(Tab.SECURITY),
+    WALL(Tab.NET), SETTINGS(Tab.HOME)
 }
 
 enum class Tab(val label: String, val icon: String) {
@@ -38,7 +39,7 @@ enum class Tab(val label: String, val icon: String) {
 private fun Tab.root() = Page.valueOf(name)
 
 @Composable
-fun App(requested: Page?, onRequested: () -> Unit) {
+fun App(requested: Page?, shared: String?, onRequested: () -> Unit) {
     val ctx = LocalContext.current
     val c = LocalColors.current
     var page by rememberSaveable { mutableStateOf(Page.HOME) }
@@ -80,12 +81,15 @@ fun App(requested: Page?, onRequested: () -> Unit) {
                 when (page) {
                     Page.HOME -> HomeScreen(health, scan) { page = it }
                     Page.CLEAN -> CleanScreen(tick)
-                    Page.NET -> NetScreen(access, traffic, period, via, { if (it != period) { traffic = null; period = it } }, { if (it != via) { traffic = null; via = it } }, grant, openApp)
+                    Page.NET -> NetScreen(access, traffic, period, via, { if (it != period) { traffic = null; period = it } }, { if (it != via) { traffic = null; via = it } }, grant, openApp) { page = Page.WALL }
                     Page.SECURITY -> SecurityScreen(scan) { page = it }
                     Page.SPY -> SpyScreen(scan, back, openApp) { ctx.openSettings(it) }
                     Page.ALARM -> AlarmScreen(back)
                     Page.VAULT -> VaultScreen(back)
                     Page.LEAKS -> LeaksScreen(back)
+                    Page.LINK -> LinkScreen(shared, back)
+                    Page.LOCK -> LockScreen(tick, back)
+                    Page.WALL -> WallScreen(back)
                     Page.SETTINGS -> SettingsScreen(tick, back) { page = it }
                     Page.PERMS -> PermsScreen(scan, back, openApp, grant)
                 }

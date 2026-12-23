@@ -179,7 +179,7 @@ fun Switch(text: String, on: Boolean, set: (Boolean) -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text, Modifier.weight(1f), fontWeight = FontWeight.Medium)
-        androidx.compose.material3.Switch(on, null, colors = SwitchDefaults.colors(checkedTrackColor = c.button, checkedThumbColor = Color.White, uncheckedTrackColor = c.track, uncheckedThumbColor = c.mut, uncheckedBorderColor = c.mut))
+        androidx.compose.material3.Switch(on, null, colors = SwitchDefaults.colors(checkedTrackColor = c.button, checkedThumbColor = Color.White, uncheckedTrackColor = Color.Transparent, uncheckedThumbColor = c.mut.copy(alpha = .75f), uncheckedBorderColor = c.mut.copy(alpha = .6f)))
     }
 }
 

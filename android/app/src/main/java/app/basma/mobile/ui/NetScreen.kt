@@ -17,8 +17,17 @@ import app.basma.mobile.data.*
 @Composable
 fun NetScreen(
     access: Boolean, rows: List<AppTraffic>?, period: Period, via: Via,
-    setPeriod: (Period) -> Unit, setVia: (Via) -> Unit, grant: () -> Unit, openApp: (String) -> Unit,
+    setPeriod: (Period) -> Unit, setVia: (Via) -> Unit, grant: () -> Unit, openApp: (String) -> Unit, wall: () -> Unit,
 ) = Screen("استهلاك الإنترنت") {
+    item {
+        val c = LocalColors.current
+        val m = FirewallService.mode
+        Panel(onClick = wall) {
+            RowLine({ Tile("shield") }, "جدار الحماية", when (m) { WallMode.OFF -> "منع التطبيقات وحجب المتتبّعات"; WallMode.APPS -> "يمنع التطبيقات المختارة"; WallMode.TRACKERS -> "يحجب المتتبّعات" }) {
+                if (m == WallMode.OFF) Ic("chev", c.mut) else Badge("يعمل", c.green)
+            }
+        }
+    }
     if (!access) { item { AccessCard("لعرض ما ينزّله كل تطبيق وما يرفعه، يحتاج بصمة إلى إذن «الوصول إلى الاستخدام».", grant) }; return@Screen }
     item {
         Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {

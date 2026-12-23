@@ -26,11 +26,19 @@ class MainActivity : ComponentActivity() {
         Prefs.init(applicationContext)
         Vault.init(applicationContext)
         if (savedInstanceState == null) requested = pageOf(intent)
-        setContent { BasmaTheme { App(requested) { requested = null } } }
+        setContent { BasmaTheme { App(requested, shared) { requested = null } } }
     }
 
     private var requested by mutableStateOf<Page?>(null)
-    private fun pageOf(i: Intent?) = if (i?.getStringExtra("page") == "ALARM") Page.ALARM else null
+    private var shared by mutableStateOf<String?>(null)
+    private fun pageOf(i: Intent?): Page? {
+        if (i?.action == Intent.ACTION_SEND) {
+            shared = i.getStringExtra(Intent.EXTRA_TEXT)?.take(5000)
+            return Page.LINK
+        }
+        // قائمة مغلقة: النشاط متاح لتطبيقات أخرى، فلا نفتح أي صفحة تُطلب بالاسم
+        return when (i?.getStringExtra("page")) { "ALARM" -> Page.ALARM; "LOCK" -> Page.LOCK; else -> null }
+    }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

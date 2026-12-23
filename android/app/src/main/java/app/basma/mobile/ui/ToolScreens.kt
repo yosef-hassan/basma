@@ -160,7 +160,7 @@ fun SettingsScreen(tick: Int, back: () -> Unit, open: (Page) -> Unit) {
         item {
             Panel {
                 RowLine({ androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(app.basma.mobile.R.drawable.logo), null, Modifier.size(38.dp)) }, "بصمة للأندرويد", "الإصدار ${BuildConfig.VERSION_NAME}")
-                Mut("يستخدم بصمة الإنترنت لفحص كلمات المرور المسرّبة فقط. لا يجمع معلومات عنك ولا يرسل ملفاتك.", Modifier.padding(top = 10.dp))
+                Mut("يستخدم بصمة الإنترنت لفحص كلمات المرور المسرّبة والروابط فقط عندما تطلب ذلك. لا يجمع معلومات عنك.", Modifier.padding(top = 10.dp))
                 Mut("الخط: IBM Plex Sans Arabic برخصة SIL OFL 1.1", Modifier.padding(top = 6.dp))
             }
         }
