@@ -20,7 +20,7 @@ from .engine import ALL_CATS, EXT_TO_CAT, Scanner, ToolsJob, norm
 from .store import Store, data_dir
 
 APP_NAME = "بصمة"
-VERSION = "1.4.1"
+VERSION = "1.5.0"
 UI_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui")
 
 STORE = Store()
