@@ -13,6 +13,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import app.basma.mobile.data.Pc
 import app.basma.mobile.data.Prefs
 import app.basma.mobile.data.Vault
 import app.basma.mobile.ui.App
@@ -25,6 +26,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         Prefs.init(applicationContext)
         Vault.init(applicationContext)
+        Pc.init(applicationContext)
         if (savedInstanceState == null) requested = pageOf(intent)
         setContent { BasmaTheme { App(requested, shared) { requested = null } } }
     }
@@ -37,7 +39,7 @@ class MainActivity : ComponentActivity() {
             return Page.LINK
         }
         // قائمة مغلقة: النشاط متاح لتطبيقات أخرى، فلا نفتح أي صفحة تُطلب بالاسم
-        return when (i?.getStringExtra("page")) { "ALARM" -> Page.ALARM; "LOCK" -> Page.LOCK; else -> null }
+        return when (i?.getStringExtra("page")) { "ALARM" -> Page.ALARM; "LOCK" -> Page.LOCK; "PC" -> Page.PC; else -> null }
     }
 
     override fun onNewIntent(intent: Intent) {

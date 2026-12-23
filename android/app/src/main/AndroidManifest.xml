@@ -21,6 +21,12 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
+    <!-- الربط مع الكمبيوتر -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+
     <!-- قفل التطبيقات -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -58,6 +64,16 @@
             android:excludeFromRecents="true"
             android:exported="false"
             android:taskAffinity="" />
+        <activity
+            android:name=".ScanActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/zxing_CaptureTheme"
+            tools:ignore="DiscouragedApi,LockedOrientationActivity" />
+        <service
+            android:name=".data.PcService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
         <service
             android:name=".data.FirewallService"
             android:exported="false"

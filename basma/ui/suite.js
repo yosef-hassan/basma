@@ -297,6 +297,36 @@ $("#backupBody").addEventListener("click", async (e) => {
 $("#backupBody").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.id === "bkQ") bkFind(); });
 $("#backupBody").addEventListener("change", (e) => { if (e.target.id === "bkEvery") BK.act(null, "/api/backup/opts", { every: +e.target.value }); if (e.target.id === "bkKeep") BK.act(null, "/api/backup/opts", { keep: +e.target.value }); });
 
+/* ================================================================ الربط مع الجوال */
+const PH = suite("phone", "/api/phone", (d) => {
+  $("#phoneDot").hidden = !d.devices.some((x) => x.total);
+  const P = d.pair, dev = (x) => {
+    const s = x.status || {}, bits = [s.battery != null ? `البطارية ${num(s.battery)}%${s.charging ? " وتُشحن" : ""}` : "", s.temp ? `الحرارة ${num(Math.round(s.temp))}°` : "", s.total ? `المتاح ${fmtSize(s.free)} من ${fmtSize(s.total)}` : "", s.score != null ? `صحة الجوال ${num(s.score)} من 100` : ""].filter(Boolean);
+    return `<div class="glass subl" style="margin-bottom:16px">${suRow("phone", "#ffb547", bdi(x.name), bits.length ? `${bits.join(" · ")}<br>آخر تحديث ${ago(s.ts)}` : "لم تصل حالة الجوال بعد", suBtn("إلغاء الربط", `data-phdel="${x.id}"`, "dangtxt"))}
+      ${x.total ? `<div class="setrow"><div class="grow"><b>جارٍ النسخ...</b><span class="small">${num(x.done)} من ${num(x.total)}</span><div class="shbar" style="margin-top:8px"><i style="width:${(x.done / x.total * 100).toFixed(1)}%"></i></div></div></div>` : ""}
+      ${suRow("folder", "#22d3ee", x.files ? `نُسخ ${shFiles(x.files)} (${fmtSize(x.bytes)})` : "لم تُنسخ أي ملفات بعد", `<bdi>${esc(x.folder)}</bdi>${x.synced ? ` · آخر نسخ ${ago(x.synced)}` : ""}`, (x.files ? suBtn("فتح المجلد", `data-phopen="${x.id}"`) : "") + suBtn("تغيير المكان", `data-phdir="${x.id}"`))}</div>`;
+  };
+  const pair = P ? `<div class="glass phpair"><div class="phqr" role="img" aria-label="رمز الربط">${P.svg}</div><div class="grow minw"><h3>امسح الرمز من جوالك</h3>
+      <ol><li>صِل الجوال بشبكة هذا الكمبيوتر نفسها.</li><li>افتح بصمة على الجوال، ثم «الربط مع الكمبيوتر».</li><li>انقر «مسح الرمز» ووجّه الكاميرا إليه.</li></ol>
+      <p class="small">يُستخدم الرمز مرة واحدة، وينتهي بعد ${P.left > 60 ? plural(Math.ceil(P.left / 60), "دقيقة واحدة", "دقيقتين", "دقائق", "دقيقة") : "أقل من دقيقة"}. لا تشاركه مع أحد.</p>
+      <div class="row">${suBtn("نسخ الرمز نصاً", "data-phcopy")}${suBtn("إلغاء", "data-phstop")}</div></div></div>` : "";
+  return `${d.error ? suNote("bad", "alert", esc(d.error)) : ""}${d.on && !d.ips.length ? suNote("warn", "alert", "الكمبيوتر غير متصل بشبكة محلية، فلن يصل إليه الجوال.") : ""}
+    ${pair}${d.devices.map(dev).join("")}
+    ${!P ? (d.devices.length ? `<div class="row" style="margin-bottom:18px">${suBtn(icon("plus", "sm") + " ربط جوال آخر", "data-phpair")}</div>` : `<div class="glass empty">${tile("phone", "#ffb547")}<h3 style="margin:14px 0 6px">لا يوجد جوال مربوط</h3><p class="small" style="margin-bottom:16px">تحتاج إلى تطبيق بصمة على جوال أندرويد</p><button class="btn" data-phpair>ربط جوال</button></div>`) : ""}
+    <div class="glass" style="margin-top:18px"><div class="setrow"><div class="grow"><b>استقبال الملفات من الجوال</b><span class="small">يعمل ما دام بصمة مفتوحاً. قد يسألك ويندوز عن السماح لبصمة على الشبكة: اسمح له على الشبكات الخاصة</span></div><span class="switch ${d.on ? "on" : ""}" data-phon></span></div></div>
+    <p class="small" style="margin-top:12px">ينتقل كل شيء مشفّراً بين الجهازين مباشرة دون المرور بالإنترنت. النسخ في اتجاه واحد: لا يُحذف شيء من الجوال، ولا يُستبدل أي ملف على الكمبيوتر.</p>`;
+}, (d) => d.pair || d.devices?.some((x) => x.total) ? 1500 : 5000);
+$("#phoneBody").addEventListener("click", async (e) => {
+  const g = (k) => e.target.closest(`[data-${k}]`);
+  if (g("phpair")) return PH.act(g("phpair"), "/api/phone/pair");
+  if (g("phstop")) return PH.act(null, "/api/phone/unpair");
+  if (g("phcopy")) { try { await navigator.clipboard.writeText(PH.data.pair.uri); toast("نُسخ الرمز. الصقه في بصمة على الجوال"); } catch { toast("تعذّر النسخ", "x"); } return; }
+  if (g("phon")) return PH.act(null, "/api/phone/on", { on: !PH.data.on });
+  if (g("phopen")) return PH.act(null, "/api/phone/open", { id: g("phopen").dataset.phopen });
+  if (g("phdir")) { const p = await askPath("اختر مكان ملفات الجوال"); if (p) PH.act(null, "/api/phone/folder", { id: g("phdir").dataset.phdir, path: p }, "تغيّر المكان. ستُنسخ الملفات إليه من جديد"); return; }
+  if (g("phdel") && await confirmBox("إلغاء ربط الجوال؟", "<p>لن يستطيع الجوال إرسال ملفات بعد ذلك. تبقى الملفات المنسوخة في مكانها.</p>", "إلغاء الربط", true)) PH.act(null, "/api/phone/forget", { id: g("phdel").dataset.phdel }, "أُلغي الربط");
+});
+
 /* التنبيهات على القائمة بدون ما نفتح الشاشات */
 setTimeout(async () => { for (const x of [US, LN, BK]) { try { x.data = await api(x === US ? "/api/usb" : x === LN ? "/api/lan" : "/api/backup"); x.draw(); } catch { /* مش مهم */ } } }, 2500);
 setInterval(async () => { if (S.screen === "usb" || document.hidden) return; try { US.data = await api("/api/usb"); US.draw(); } catch { /* مش مهم */ } }, 6000);

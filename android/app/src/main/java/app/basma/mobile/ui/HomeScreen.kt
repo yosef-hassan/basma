@@ -91,6 +91,11 @@ fun HomeScreen(h: Health?, scan: Scan?, open: (Page) -> Unit) = Screen("بصمة
             Bar(h.ramUsed to c.a2)
         }
     }
+    item {
+        Panel(onClick = { open(Page.PC) }) {
+            RowLine({ Tile("desktop") }, "الربط مع الكمبيوتر", Pc.name?.let { "مربوط مع $it" } ?: "انسخ صورك وملفاتك إليه") { Ic("chev", LocalColors.current.mut, 18.dp) }
+        }
+    }
     item { Panel { RowLine({ Tile("calendar") }, "آخر تحديث أمني", h.patch.ifBlank { "غير معروف" }) } }
     item {
         val c = LocalColors.current

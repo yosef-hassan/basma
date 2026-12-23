@@ -11,7 +11,7 @@ from collections import OrderedDict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from . import backup, camwatch, changes, game, guard, lan, maint, netmon, nettest, perf, pup, pwned, ransom, shellmenu, shred, tray as traymod, usbguard, weekly
+from . import backup, camwatch, changes, game, guard, lan, maint, netmon, nettest, perf, phone, pup, pwned, ransom, shellmenu, shred, tray as traymod, usbguard, weekly
 import threading
 from . import vault as vaultmod
 from .elevate import run_admin_ps
@@ -122,6 +122,7 @@ USB = usbguard.UsbGuard(STORE, notify)
 RANSOM = ransom.Ransom(STORE)
 CHANGES = changes.Changes()
 BACKUP = backup.Backup(STORE, notify)
+PHONE = phone.PhoneLink(data_dir(), os.environ.get("BASMA_PHONE_DIR") or os.path.join(os.path.expanduser("~"), "Pictures", "Basma"))
 THUMBS = OrderedDict()
 
 
@@ -1250,12 +1251,20 @@ def _suite(fn):
 
 
 SUITE_GET = {"/api/conn": lambda: NETMON.state(), "/api/lan": lambda: LAN.state(), "/api/usb": lambda: USB.state(),
-             "/api/ransom": lambda: RANSOM.state(), "/api/changes": lambda: CHANGES.state(), "/api/backup": lambda: BACKUP.state()}
+             "/api/ransom": lambda: RANSOM.state(), "/api/changes": lambda: CHANGES.state(), "/api/backup": lambda: BACKUP.state(),
+             "/api/phone": lambda: PHONE.state()}
 
 
 def r_usb_set(b):
     STORE.save_settings({"usb_guard": bool(b.get("on"))})
     USB.ensure()
+
+
+def r_phone_open(b):
+    d = PHONE.st["devices"].get(str(b.get("id")))
+    if not d or not os.path.isdir(d["folder"]):
+        raise ValueError("لم تُنسخ أي ملفات بعد")
+    os.startfile(d["folder"])
 
 
 def r_pick_exe(b):
@@ -1346,6 +1355,12 @@ ROUTES = {
     "/api/backup/cancel": _suite(lambda b: BACKUP.cancel()),
     "/api/backup/search": _suite(lambda b: BACKUP.search(b.get("q"))),
     "/api/backup/restore": _suite(lambda b: _noret(BACKUP.restore(b.get("at"), b.get("rel"), b.get("folder")))),
+    "/api/phone/on": _suite(lambda b: PHONE.set_on(bool(b.get("on")))),
+    "/api/phone/pair": _suite(lambda b: PHONE.begin_pair()),
+    "/api/phone/unpair": _suite(lambda b: PHONE.cancel_pair()),
+    "/api/phone/forget": _suite(lambda b: PHONE.forget(str(b.get("id")))),
+    "/api/phone/folder": _suite(lambda b: PHONE.set_folder(str(b.get("id")), str(b.get("path") or ""))),
+    "/api/phone/open": _suite(r_phone_open),
     "/api/pick_exe": r_pick_exe,
     "/api/cam/set": r_cam_set,
     "/api/cam/settings": r_cam_settings,

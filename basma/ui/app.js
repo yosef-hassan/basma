@@ -764,4 +764,5 @@ async function init() {
   go("dash");
   shellTake();
 }
-init().catch((e) => toast("تعذّر الاتصال بالمحرك: " + e.message, "x"));
+/* بعد تحميل كل ملفات الواجهة: init بتستعمل دوال من الملفات اللي بعد هاد الملف */
+document.addEventListener("DOMContentLoaded", () => init().catch((e) => toast("تعذّر الاتصال بالمحرك: " + e.message, "x")));

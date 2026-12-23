@@ -80,6 +80,7 @@ def main():
     server.USB.ensure()
     server.LAN.ensure()
     server.BACKUP.ensure()
+    server.PHONE.ensure()
     server.CHANGES.ensure()
     server.NETMON.autostart()
     # ملفات التحديثات اللي انثبتت ما عاد إلها لزوم

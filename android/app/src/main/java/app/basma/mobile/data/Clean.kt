@@ -86,7 +86,7 @@ fun mediaAccess(c: Context): MediaAccess {
 }
 
 @Suppress("DEPRECATION")
-private fun listFiles(c: Context): List<MFile> {
+internal fun listFiles(c: Context): List<MFile> {
     val base = MediaStore.Files.getContentUri("external")
     val pathCol = if (Build.VERSION.SDK_INT >= 29) MediaStore.MediaColumns.RELATIVE_PATH else MediaStore.MediaColumns.DATA
     val cols = arrayOf("_id", MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.SIZE,

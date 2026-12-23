@@ -88,6 +88,7 @@
         <button class="nav nhd" aria-expanded="false" aria-controls="ng-back" style="--h:#ffb547"><span class="t"><span data-icon="history"></span></span><span class="l">النسخ والاستعادة</span><span class="dotbadge busy gdot" hidden></span><span class="cnt gcnt" hidden></span><span class="chev"><span data-icon="chev" data-size="sm"></span></span></button>
         <div class="nsub" id="ng-back"><div>
           <button class="nav" data-go="backup" style="--h:#ffb547"><span class="t"><span data-icon="backup"></span></span><span class="l">النسخ الاحتياطي</span><span class="cnt warn" id="cntBackup" hidden></span><span class="dotbadge busy" id="backupDot" hidden></span></button>
+          <button class="nav" data-go="phone" style="--h:#ffb547"><span class="t"><span data-icon="phone"></span></span><span class="l">الربط مع الجوال</span><span class="dotbadge busy" id="phoneDot" hidden></span></button>
           <button class="nav" data-go="restore" style="--h:#ffb547"><span class="t"><span data-icon="undo"></span></span><span class="l">نقاط الاستعادة</span></button>
           <button class="nav" data-go="history" style="--h:#ffb547"><span class="t"><span data-icon="history"></span></span><span class="l">السجل</span></button>
         </div></div>
@@ -397,6 +398,11 @@
     <section class="screen" id="backup">
       <div class="top"><div><h1>النسخ الاحتياطي</h1><div class="sub">نسخ مجلداتك المهمة إلى قرص آخر، مع الاحتفاظ بالنسخ السابقة</div></div><div class="row" style="margin-right:auto"><button class="btn sm" id="bkGo" hidden>نسخ الآن</button></div></div>
       <div id="backupBody"></div>
+    </section>
+
+    <section class="screen" id="phone">
+      <div class="top"><div><h1>الربط مع الجوال</h1><div class="sub">نسخ صور جوالك وملفاته إلى هذا الكمبيوتر عبر الشبكة المحلية</div></div></div>
+      <div id="phoneBody"></div>
     </section>
 
     <!-- ================= خزنة الملفات ================= -->

@@ -7,5 +7,6 @@ psutil
 pystray
 windows-toasts
 cryptography
+segno
 winrt-Windows.Security.Credentials
 winrt-Windows.Security.Cryptography

@@ -29,7 +29,7 @@ import kotlinx.coroutines.withContext
 enum class Page(val tab: Tab) {
     HOME(Tab.HOME), CLEAN(Tab.CLEAN), NET(Tab.NET), SECURITY(Tab.SECURITY), SPY(Tab.SECURITY), PERMS(Tab.SECURITY),
     ALARM(Tab.SECURITY), VAULT(Tab.SECURITY), LEAKS(Tab.SECURITY), LINK(Tab.SECURITY), LOCK(Tab.SECURITY),
-    WALL(Tab.NET), SETTINGS(Tab.HOME)
+    WALL(Tab.NET), SETTINGS(Tab.HOME), PC(Tab.HOME)
 }
 
 enum class Tab(val label: String, val icon: String) {
@@ -91,6 +91,7 @@ fun App(requested: Page?, shared: String?, onRequested: () -> Unit) {
                     Page.LOCK -> LockScreen(tick, back)
                     Page.WALL -> WallScreen(back)
                     Page.SETTINGS -> SettingsScreen(tick, back) { page = it }
+                    Page.PC -> PcScreen(tick, back)
                     Page.PERMS -> PermsScreen(scan, back, openApp, grant)
                 }
             }

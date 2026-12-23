@@ -175,7 +175,7 @@ fun Modifier.tap(onClick: () -> Unit) = clip(RoundedCornerShape(10.dp)).clickabl
 fun Switch(text: String, on: Boolean, set: (Boolean) -> Unit) {
     val c = LocalColors.current
     Row(
-        Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = set),
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(on, role = Role.Switch, onValueChange = set),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text, Modifier.weight(1f), fontWeight = FontWeight.Medium)
